@@ -5,6 +5,7 @@ import "qml/js/Resources.js" as Res
 import "qml/js/Characters.js" as Chars
 import "qml/js/Equipment.js" as Eq
 import "qml/js/LevelUp.js" as LevelUp
+import "qml/js/Encounter.js" as Fight
 
 // Drives the real app on the stand-in Silica: import a shared character,
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
@@ -19,6 +20,11 @@ Item {
 
     function fail(text) { console.log("Error: " + text); Qt.exit(1) }
     function check(ok, text) { if (!ok) fail(text); return ok }
+    function findBanner(it) {
+        if (it.objectName === "rollBanner") return it
+        for (var i = 0; i < it.children.length; i++) { var f = findBanner(it.children[i]); if (f) return f }
+        return null
+    }
     function page() { return MockState.stack.currentPage }
     function after(test, then) { steps.push({ test: test, then: then }) }
     function find(item, test) {
@@ -146,9 +152,14 @@ Item {
             d.pool = d.pool
             d.modifier = 2
             check(d.notation === "1d20+2", "empty pool is a d20: " + d.notation)
+            var banner = findBanner(MockState.window)
+            banner.shown = false
             d.rollPool()
             check(Store.lastRoll.notation.replace(/ /g, "") === "1d20+2", "pool rolled")
+            check(!banner.shown, "no banner on the dice page, which lists the roll")
             MockState.stack.pop()
+            Store.roll("Elsewhere", "1d6")
+            check(banner.shown, "a roll elsewhere shows the banner")
             MockState.stack.pop()
             check(MockState.stack.depth === 1, "back on the list")
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ImportPage.qml"))
@@ -275,6 +286,51 @@ Item {
                   && o.build.classes[1].level === 1 && o.build.classes[0].level === 3, "classes after: " + JSON.stringify(o.build))
             check(o.hp.max === 28 + 5 && o.extras.profs[0].name === "stealth", "hit points and the skill: " + JSON.stringify(o))
             check(LevelUp.levelupArgs(lv, fighter).join(" ").indexOf("--class-text Fighter 3 / Rogue 1") >= 0, "class box for the sheet")
+
+            // The party page: Ysolde, two goblins, initiative and turns.
+            Fight.setRoller(function(sides) { return sides === 20 ? 10 : 3 })
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/PartyPage.qml"))
+        })
+        after(function() { return page().rows !== undefined }, function() {
+            var p = page()
+            check(p.rows.length === 0, "an empty fight")
+            p.set(Fight.addParty(Store.fight, Store.characters))
+            check(p.rows.length === 1 && p.rows[0].name === "Ysolde Marr" && p.rows[0].kind === "pc", "the party joins: " + JSON.stringify(p.rows))
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/AddMonsterPage.qml"))
+            var a = page()
+            a.pick({ name: "Goblin", dice: "2d6", hp: 7, ac: 15, init: 2, type: "Humanoid", ref: "srd_goblin" })
+            var fields = []
+            function walk(it) { if (it.label !== undefined && it.validator !== undefined) fields.push(it); for (var i = 0; i < it.children.length; i++) walk(it.children[i]) }
+            walk(a)
+            fields.filter(function(f) { return f.label === "How many" })[0].text = "2"
+            a.add()
+            p = page()
+            check(p.rows.length === 3, "two goblins: " + p.rows.map(function(r) { return r.name }))
+            var goblins = p.rows.filter(function(r) { return r.kind === "monster" })
+            check(goblins[0].name === "Goblin 1" && goblins[1].name === "Goblin 2" && goblins[0].hp.max === 6 && goblins[0].ac === 15,
+                  "numbered, hit dice rolled: " + JSON.stringify(goblins[0]))
+            p.set(Fight.setInitiative(Store.fight, goblins[1].key, "19"))
+            p.set(Fight.start(Store.fight, Store.characters))
+            check(Store.fight.round === 1 && p.rows[0].name === "Goblin 2" && p.rows[0].current, "goblin 2 first: " + JSON.stringify(p.rows[0]))
+            check(p.rows.every(function(r) { return r.init !== null }), "initiative rolled for the rest")
+            p.set(Fight.monsterHp(Store.fight, p.rows.filter(function(r) { return r.name === "Goblin 1" })[0].key, "6"))
+            p.nextTurn()
+            var now = p.rows.filter(function(r) { return r.current })[0]
+            check(now.kind === "pc", "a defeated goblin is skipped: " + now.name)
+            p.nextTurn()
+            check(Store.fight.round === 2 && p.rows[0].current, "round 2 at the top")
+            p.endFight()
+            check(Store.fight.round === 0 && p.rows.length === 1, "the monsters leave")
+        })
+        after(function() { return true }, function() {
+            Store.py.call("sailsheet.read_encounter", [], function(text) {
+                var saved = Fight.parse(text)
+                check(saved.combatants.length === 1 && saved.combatants[0].id === "ysolde-marr" && saved.round === 0, "encounter.json saved: " + text)
+                fightSaved = true
+            })
+        })
+        after(function() { return fightSaved }, function() {
+            MockState.stack.pop()
         })
         after(function() { return true }, function() {
             Store.py.call("sailsheet.read_store", [], function(text) {
@@ -309,6 +365,7 @@ Item {
     }
     property bool done: false
     property int hpGain: 0
+    property bool fightSaved: false
 
     Timer {
         interval: 50; repeat: true; running: true

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick 2.0
 import io.thp.pyotherside 1.5
 import "../js/Characters.js" as Chars
+import "../js/Encounter.js" as Fight
 import "../js/Dice.js" as Dice
 import "../js/Resources.js" as Res
 
@@ -257,6 +258,41 @@ Item {
         raw.characters = raw.characters.filter(function(r) { return !r || r.id !== id })
         save()
         if (c) py.call("sailsheet.remove_files", [JSON.stringify(c)])
+    }
+
+    // ---- The fight (encounter.json beside the list, as the app keeps it)
+
+    property var fight: Fight.empty()
+    property var monsterList: []
+    property string monsterRules: ""
+    property bool monstersLoading: false
+
+    function loadFight(then) {
+        py.call("sailsheet.read_encounter", [], function(text) {
+            fight = Fight.parse(text)
+            if (then) then()
+        })
+    }
+
+    function setFight(next) {
+        if (!next) return false
+        fight = next
+        py.call("sailsheet.write_encounter", [Fight.text(next)], function(ok) {
+            if (!ok) error = qsTr("Couldn't save the fight")
+        })
+        return true
+    }
+
+    function loadMonsters(rules) {
+        rules = rules === "2024" ? "2024" : "2014"
+        if (monstersLoading || (monsterRules === rules && monsterList.length > 0)) return
+        monstersLoading = true
+        py.call("sailsheet.monsters", [rules], function(r) {
+            monstersLoading = false
+            if (!r || !r.ok) return
+            monsterList = (r.monsters || []).slice(0, 4000)
+            monsterRules = rules
+        })
     }
 
     // Rolls dice notation; label says what for. The result, also kept in

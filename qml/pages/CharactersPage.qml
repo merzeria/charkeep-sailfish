@@ -18,6 +18,11 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Party and initiative")
+                visible: Store.characters.length > 0
+                onClicked: pageStack.push(Qt.resolvedUrl("PartyPage.qml"))
+            }
+            MenuItem {
                 text: qsTr("Sync with computer")
                 onClicked: pageStack.push(Qt.resolvedUrl("SyncPage.qml"))
             }

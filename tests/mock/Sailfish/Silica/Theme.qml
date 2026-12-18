@@ -6,7 +6,7 @@ QtObject {
     property color highlightBackgroundColor: "teal"; property color highlightDimmerColor: "#022"
     property color errorColor: "red"
     property int fontSizeExtraSmall: 20; property int fontSizeSmall: 24; property int fontSizeMedium: 28
-    property int fontSizeLarge: 40; property int fontSizeHuge: 64
+    property int fontSizeLarge: 40; property int fontSizeExtraLarge: 50; property int fontSizeHuge: 64
     property int paddingSmall: 6; property int paddingMedium: 12; property int paddingLarge: 24
     property int horizontalPageMargin: 24
     property int itemSizeExtraSmall: 70; property int itemSizeSmall: 80; property int itemSizeMedium: 100
