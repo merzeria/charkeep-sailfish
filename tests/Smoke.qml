@@ -222,11 +222,26 @@ Item {
                 check(saved.length === 1 && saved[0].hp.current === 3, "saved HP")
                 check(saved[0].pdf === "Ysolde Marr.pdf", "sheet path saved relative: " + saved[0].pdf)
                 check(saved[0].extras && saved[0].extras.app, "extras.app kept")
+                check(saved[0].extras.bulk && saved[0].extras.bulk.length === 40000 && saved[0].extras.table,
+                      "big extras kept whole beside the table's changes")
                 Store.remove("ysolde-marr")
                 done = true
             })
         })
         after(function() { return done }, function() {
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SyncPage.qml"))
+            var sp = page()
+            var fields = []
+            function walk(it) { if (it.enterClicked !== undefined) fields.push(it); for (var i = 0; i < it.children.length; i++) walk(it.children[i]); if (it.contentItem) walk(it.contentItem) }
+            walk(sp)
+            fields[0].text = "127.0.0.1:1"
+            fields[1].text = "123456"
+            sp.run()
+            check(sp.busy, "syncing")
+        })
+        after(function() { return !page().busy }, function() {
+            check(page().result && page().result.error === "unreachable", "no computer there: " + JSON.stringify(page().result))
+            MockState.stack.pop()
             check(Store.characters.length === 0, "removed")
             console.log("SMOKE OK")
             Qt.quit()

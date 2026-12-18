@@ -18,6 +18,10 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Sync with computer")
+                onClicked: pageStack.push(Qt.resolvedUrl("SyncPage.qml"))
+            }
+            MenuItem {
                 text: qsTr("Dice")
                 onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml"))
             }

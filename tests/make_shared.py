@@ -53,6 +53,8 @@ def write_all(target):
                                        {"name": "Boots of Speed", "attuned": True, "attunement": True},
                                        {"name": "Amulet of Health", "attuned": False, "attunement": True}]
             c.setdefault("extras", {})["app"] = app
+            # What the phone doesn't know, and more than Characters.js keeps.
+            c["extras"]["bulk"] = "x" * 40000
         path = os.path.join(target, c["name"] + ".omasheet")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(shared(c, with_files=(i != 2)), f)

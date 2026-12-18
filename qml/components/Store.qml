@@ -36,23 +36,56 @@ Item {
         return null
     }
 
+    // The list as the file has it. The pages see each character checked by
+    // Characters.js, which leaves out what it doesn't know; saving writes
+    // this instead, with only the fields changed here replaced, so nothing
+    // the computer's Omasheet keeps is lost on the way (and a sync never
+    // mistakes a trimmed copy for a change).
+    property var raw: ({ version: 1, characters: [] })
+
     function load(then) {
         py.call("sailsheet.read_store", [], function(text) {
-            characters = Chars.parseStore(text, folder)
+            var data
+            try { data = JSON.parse(String(text || "")) } catch (e) { data = null }
+            if (!data || typeof data !== "object" || !Array.isArray(data.characters)) data = { version: 1, characters: [] }
+            raw = data
+            var list = Chars.parseStore(text, folder)
+            // What the app keeps whole is used whole, however big.
+            for (var i = 0; i < list.length; i++) {
+                var r = rawOf(list[i].id)
+                if (!r) continue
+                var keys = ["build", "equipment", "extras"]
+                for (var k = 0; k < keys.length; k++)
+                    if (r[keys[k]] && typeof r[keys[k]] === "object" && !Array.isArray(r[keys[k]])) list[i][keys[k]] = r[keys[k]]
+            }
+            characters = list
             ready = true
             if (then) then()
         })
     }
 
+    function rawOf(id) {
+        for (var i = 0; i < raw.characters.length; i++)
+            if (raw.characters[i] && raw.characters[i].id === id) return raw.characters[i]
+        return null
+    }
+
     function save() {
-        py.call("sailsheet.write_store", [Chars.serializeStore(characters, folder)], function(ok) {
+        py.call("sailsheet.write_store", [JSON.stringify(raw, null, 2) + "\n"], function(ok) {
             if (!ok) error = qsTr("Couldn't save the characters")
         })
+    }
+
+    // As the file keeps a field: a sheet beside the list by its name there.
+    function stored(key, value) {
+        return key === "pdf" ? Chars.portablePdf(value, folder) : JSON.parse(JSON.stringify(value === undefined ? null : value))
     }
 
     // Changes some of a character's fields and saves.
     function change(id, changes) {
         characters = Chars.replaceCharacter(characters, id, changes)
+        var r = rawOf(id)
+        if (r) for (var k in changes) r[k] = stored(k, changes[k])
         coverId = id
         save()
     }
@@ -71,6 +104,9 @@ Item {
             c.hp = Chars.normalizeHp({ current: result.stats.currentHp, temp: result.stats.tempHp }, c.stats.maxHp)
         }
         characters = characters.concat([c])
+        var copy = {}
+        for (var k in c) copy[k] = stored(k, c[k])
+        raw.characters.push(copy)
         save()
         return c.id
     }
@@ -201,6 +237,7 @@ Item {
     function remove(id) {
         var c = character(id)
         characters = Chars.removeCharacter(characters, id)
+        raw.characters = raw.characters.filter(function(r) { return !r || r.id !== id })
         save()
         if (c) py.call("sailsheet.remove_files", [JSON.stringify(c)])
     }

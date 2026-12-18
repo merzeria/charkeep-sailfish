@@ -387,3 +387,39 @@ def traits(path):
     """The features and traits on a character's sheet, by section:
     {ok, sections: [{title, features: [{name, source, uses, text, options}]}]}."""
     return sheet("traits", path)
+
+
+# ---------------------------------------------------------------- syncing
+
+def data_dir():
+    """Sailjail lets the app keep its own files in
+    ~/.local/share/<organisation>/<app>."""
+    return os.path.join(_home, ".local", "share", "io.github.merzeria", "SailSheet")
+
+
+def sync_state_path():
+    return os.path.join(data_dir(), "sync.json")
+
+
+def last_host():
+    """The computer synced with last, "" before the first sync."""
+    try:
+        with open(sync_state_path(), encoding="utf-8") as f:
+            return str(json.load(f).get("host") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def sync(host, code):
+    """Syncs with Omasheet on the computer at `host` (its "Sync with phone"
+    window open, showing `code`): {ok, added, changed, removed, sent,
+    fetched} or {ok: false, error, message}."""
+    import phonesync
+    os.makedirs(folder(), exist_ok=True)
+    back_up()
+    try:
+        return phonesync.sync(folder(), sync_state_path(), host, code, write_whole)
+    except phonesync.SyncError as error:
+        return {"ok": False, "error": error.code, "message": error.message}
+    except (ValueError, KeyError, TypeError) as error:
+        return {"ok": False, "error": "computer", "message": str(error)[:200]}

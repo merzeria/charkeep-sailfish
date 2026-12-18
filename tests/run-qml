@@ -14,7 +14,7 @@ trap 'rm -rf "$work"' EXIT
 cp -r qml python "$work/"
 cp tests/Smoke.qml "$work/"
 # EnterKey is an attached property in Silica; the stand-in has a signal.
-find "$work/qml" -name '*.qml' -exec sed -i -e '/EnterKey\.iconSource/d' -e 's/EnterKey\.onClicked:/onEnterClicked:/' {} +
+find "$work/qml" -name '*.qml' -exec sed -i -e '/EnterKey\.iconSource/d' -e '/EnterKey\.enabled/d' -e 's/EnterKey\.onClicked:/onEnterClicked:/' {} +
 mkdir -p "$work/home/Downloads"
 python3 tests/make_shared.py "$work/home/Downloads" >/dev/null
 PYTHONPATH=python/vendor/py310 python3 -c 'import sys; sys.path.insert(0, "tests"); import make_shared as m; m.sheet_pdf(sys.argv[1], m.WREN)' "$work/home/Downloads/ddb_123.pdf"
