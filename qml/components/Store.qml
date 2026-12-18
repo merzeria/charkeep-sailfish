@@ -329,7 +329,83 @@ Item {
 
     // The sheet's sections less those hidden in Omasheet, then the
     // character's own; a character without a sheet has the builder's.
-    function featureSections(c) {
+    // The round token from the portrait (or the full picture without one),
+    // cut with a crop {x, y, size} by the window's TokenMaker, saved as the
+    // Omasheet app saves it (build.picture.crop and .token). then(ok).
+    // The sample characters instead of the user's, as the app's Try it
+    // out: their own list is left as it is, and sync waits until they leave.
+    property bool sample: false
+    function useSample(on, then) {
+        py.call(on ? "sailsheet.start_sample" : "sailsheet.leave_sample", [], function(f) {
+            // The list goes first, so no picture is looked for in the other folder.
+            characters = []
+            store.sample = on
+            store.folder = f
+            spellbooks = ({})
+            traits = ({})
+            load(then, true)
+        })
+    }
+
+    property var shrinker: null
+
+    // A character card, as the app's Character card: how the sheet
+    // describes them, the sheet's features, and the full picture (else the
+    // portrait), made a JPEG here. then({ok, path}).
+    function makeCard(id, then) {
+        var c = character(id)
+        var raw = rawOf(id)
+        if (!c || !raw) { then({ ok: false }); return }
+        var pics = Chars.picturesOf(c, folder)
+        var source = pics.full || pics.portrait
+        function write(appearance, picture) {
+            // Read last: the sheet's features load in the same queue, first.
+            var entry = traits[id]
+            var sections = entry && entry.pdf === c.pdf && entry.sections ? entry.sections : []
+            py.call("sailsheet.character_card", [JSON.stringify(raw), appearance, sections, picture], then)
+        }
+        function withPicture(appearance) {
+            if (!source || !shrinker) { write(appearance, ""); return }
+            py.call("sailsheet.card_scratch", [], function(path) {
+                shrinker.make(source, path, function(made) { write(appearance, made) })
+            })
+        }
+        if (c.pdf) py.call("sailsheet.sheet", ["appearance", c.pdf], function(r) { withPicture(r && r.ok ? r.appearance || {} : {}) })
+        else withPicture({})
+    }
+
+    property var tokenMaker: null
+    function cutToken(id, crop, then) {
+        var maker = tokenMaker
+        var r = rawOf(id)
+        var picture = r && r.build && r.build.picture || {}
+        var fromFull = !picture.portrait
+        var source = Chars.pictureUrl(fromFull ? picture.full : picture.portrait, id, fromFull ? "full" : "portrait", folder)
+        if (!source || !maker) { if (then) then(false); return }
+        py.call("sailsheet.token_scratch", [], function(path) {
+            maker.make(source, crop, path, function(square) {
+                if (!square) { if (then) then(false); return }
+                py.call("sailsheet.make_token", [id, square], function(made) {
+                    if (!made || !made.ok) { if (then) then(false); return }
+                    var now = rawOf(id)
+                    var build = JSON.parse(JSON.stringify(now && now.build || {}))
+                    var pic = build.picture && typeof build.picture === "object" ? build.picture : {}
+                    var old = pic.token
+                    pic.crop = { x: crop.x, y: crop.y, size: crop.size }
+                    pic.token = made.stored
+                    build.picture = pic
+                    change(id, { build: build })
+                    if (old && old !== made.stored) py.call("sailsheet.drop_picture", [id, old])
+                    if (then) then(true)
+                })
+            })
+        })
+    }
+    function defaultCrop(fromFull) {
+        return fromFull ? { x: 0.5, y: 0.2, size: 0.42 } : { x: 0.5, y: 0.4, size: 0.8 }
+    }
+
+    function featureSections(c, showHidden) {
         if (!c) return []
         var entry = traits[c.id]
         var own = Chars.ownFeatures(c)
@@ -339,7 +415,17 @@ Item {
         var out = []
         for (var i = 0; i < sections.length; i++) {
             var s = sections[i]
-            var shown = (s.features || []).filter(function(f) { return s.own || f.name === "" || own.hidden.indexOf(f.name) < 0 })
+            var shown = []
+            var list = s.features || []
+            for (var j = 0; j < list.length; j++) {
+                var hidden = !s.own && list[j].name !== "" && own.hidden.indexOf(list[j].name) >= 0
+                if (hidden && !showHidden) continue
+                var f = {}
+                for (var k in list[j]) f[k] = list[j][k]
+                f.hidden = hidden
+                f.own = !!s.own
+                shown.push(f)
+            }
             if (shown.length > 0) out.push({ title: s.title, features: shown })
         }
         return out
@@ -500,6 +586,7 @@ Item {
                 py.call("rules.catalog_lists", [], function(r) { store.ruleLists = r || {} })
             })
             importModule("sailsheet", function() {
+                py.call("sailsheet.sample", [], function(on) { store.sample = on === true })
                 py.call("sailsheet.folder", [], function(f) {
                     store.folder = f
                     store.load()

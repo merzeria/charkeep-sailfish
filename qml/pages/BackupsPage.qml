@@ -26,6 +26,15 @@ Page {
         anchors.fill: parent
         model: page.list
         header: PageHeader { title: qsTr("Backups") }
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Back up now")
+                onClicked: Store.py.call("sailsheet.back_up", [], function(path) {
+                    Store.notify(path ? qsTr("Backed up") : qsTr("Nothing to back up yet"), "")
+                    page.look()
+                })
+            }
+        }
         delegate: ListItem {
             id: row
             width: ListView.view.width

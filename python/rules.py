@@ -2399,6 +2399,24 @@ def _equipment_change(c, e, action, args):
         extras["spellbook"] = book
         c["extras"] = extras
         return True
+    if action == "hide_feature":
+        # hideFeature in extras.cpp: a sheet's feature out of sight, or back.
+        key = simplified(s(args[0]).replace("\x00", ""))[:80]
+        hidden = bool(args[1]) if len(args) > 1 else True
+        if not key:
+            return False
+        extras = dict(o(c.get("extras")))
+        hidden_list = list(a(extras.get("hiddenFeatures")))
+        there = key in hidden_list
+        if there == hidden or (hidden and len(hidden_list) >= 200):
+            return False
+        if hidden:
+            hidden_list.append(key)
+        else:
+            hidden_list = [v for v in hidden_list if v != key]
+        extras["hiddenFeatures"] = hidden_list
+        c["extras"] = extras
+        return True
     return False
 
 
@@ -2470,3 +2488,158 @@ def added_in_app(c, derived):
               for v in a(extras.get("traits"))]
     return {"prof": derived["prof"], "level": derived["level"], "skills": skills, "expertise": expertise,
             "saves": saves, "profs": profs, "feats": feats, "traits": traits}
+
+
+# ---------------------------------------------------------------- picture prompts
+#
+# picturePrompt in the app's pictures.cpp: a prompt to paste into any image
+# generator, from the species, classes, how the sheet describes them, what
+# they wear and carry, the user's notes and a style line. In English.
+
+SPECIES_HINTS = {
+    "giff": "a hippopotamus-headed humanoid",
+    "aarakocra": "a bird-like humanoid with feathers and wings",
+    "owlin": "an owl-like humanoid with feathers and wings",
+    "kenku": "a crow-like humanoid with black feathers",
+    "tabaxi": "a cat-like humanoid with fur and a tail",
+    "harengon": "a rabbit-like humanoid with long ears",
+    "tortle": "a turtle-like humanoid with a shell",
+    "loxodon": "an elephant-headed humanoid with a trunk",
+    "minotaur": "a bull-headed humanoid with horns",
+    "centaur": "a centaur, human above the waist and horse below",
+    "satyr": "a satyr, with goat legs and small horns",
+    "firbolg": "a tall, gentle giant-kin with a cow-like nose",
+    "goliath": "a towering, grey-skinned giant-kin with dark markings",
+    "dragonborn": "a dragon-like humanoid with scales and a snout, no wings or tail",
+    "kobold": "a small dragon-like humanoid with scales",
+    "lizardfolk": "a reptilian humanoid with scales and a tail",
+    "tiefling": "a humanoid with horns and a tail",
+    "aasimar": "a humanoid with a faint celestial glow",
+    "warforged": "a living construct of wood and metal plates",
+    "autognome": "a small mechanical gnome-like construct",
+    "triton": "a sea-dwelling humanoid with blue-green skin",
+    "yuan": "a snake-like humanoid with scaled features",
+    "changeling": "a pale humanoid with colourless eyes",
+    "plasmoid": "an amorphous humanoid of translucent ooze",
+    "thri": "an insect-like humanoid with a hard carapace",
+    "hadozee": "an ape-like humanoid with gliding membranes",
+    "bugbear": "a hulking, hairy goblinoid with long arms",
+    "goblin": "a small goblin with large ears",
+    "hobgoblin": "a tall, disciplined goblinoid",
+    "orc": "an orc with tusks",
+    "genasi": "a humanoid touched by an elemental plane",
+}
+DEFAULT_PICTURE_STYLE = "Detailed fantasy painting in a storybook style, soft natural light"
+
+
+def species_hint(species):
+    for w in re.findall(r"[a-z]+", s(species).lower()):
+        if w in SPECIES_HINTS:
+            return SPECIES_HINTS[w]
+    return ""
+
+
+def _article(following):
+    return "an" if re.match(r"^[aeiouAEIOU]", following) else "a"
+
+
+def picture_prompt(c, appearance, full):
+    appearance = o(appearance)
+    build = o(c.get("build"))
+    picture = o(build.get("picture"))
+    parts = []
+    species = s(build.get("species")).strip() or s(appearance.get("species")).strip()
+    classes = []
+    for v in classes_of(c):
+        name = s(o(v).get("name")).strip().lower()
+        sub = s(o(o(v).get("subclass")).get("name")).strip()
+        if name:
+            classes.append("%s (%s)" % (name, sub) if sub else name)
+    who = s(appearance.get("gender")).strip().lower()
+    if species:
+        hint = species_hint(species)
+        who = (who + " " + species + (" (%s)" % hint if hint else "")).strip()
+    who = (who + " " + " and ".join(classes)).strip() or "fantasy adventurer"
+    subject = "%s, %s %s" % (s(c.get("name")).strip(), _article(who), who)
+    age = s(appearance.get("age")).strip()
+    if age:
+        subject += ", aged %s" % age
+    parts.append(subject + ".")
+    looks = []
+    for key in ("height", "weight", "skin", "eyes", "hair"):
+        value = s(appearance.get(key)).strip()
+        if not value:
+            continue
+        if key == "weight" and re.match(r"^\d+$", value):
+            value += " lb"
+        looks.append("%s: %s" % (key, value))
+    if looks:
+        parts.append("Looks: %s." % "; ".join(looks))
+    text = s(appearance.get("text")).strip()
+    if text:
+        parts.append(text)
+    e = o(c.get("equipment"))
+    wearing, weapons = [], []
+    armor = s(o(e.get("armor")).get("name")).strip()
+    if armor:
+        wearing.append(armor.lower())
+    if "shield" in e and e.get("shield") is not None:
+        wearing.append("a shield")
+    for w in a(e.get("weapons")):
+        name = s(o(w).get("name")).strip().lower()
+        if name and name not in weapons and len(weapons) < 4:
+            weapons.append(name)
+    if wearing:
+        parts.append("Wearing %s." % " and ".join(wearing))
+    if weapons:
+        parts.append("Armed with %s." % ", ".join(weapons))
+    notes = simplified(s(picture.get("notes")))
+    if notes:
+        parts.append(notes + ("" if notes.endswith(".") else "."))
+    parts.append("Full-body picture from head to toe, standing in a setting that suits them." if full
+                 else "Head-and-shoulders portrait, facing the viewer.")
+    style = simplified(s(picture.get("style")))
+    parts.append((style or DEFAULT_PICTURE_STYLE) + ("" if style.endswith(".") else "."))
+    return " ".join(parts)
+
+
+def picture_prompts(character_json, appearance=None):
+    """{portrait, full}: the two prompts the app's Picture prompt copies."""
+    try:
+        c = json.loads(character_json)
+    except ValueError:
+        return {}
+    return {"portrait": picture_prompt(c, appearance, False), "full": picture_prompt(c, appearance, True)}
+
+
+def picture_notes(build, notes, style):
+    """setPictureNotes: the user's notes (up to 1000) and style (200) in
+    build.picture; the build back, or None when nothing changed."""
+    build = dict(o(build))
+    picture = dict(o(build.get("picture")))
+    n = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]+", " ", s(notes))[:1000].strip()
+    st = simplified(re.sub(r"[\x00-\x09\x0b-\x1f\x7f]+", " ", s(style)))[:200]
+    if s(picture.get("notes")) == n and s(picture.get("style")) == st:
+        return None
+    for key, value in (("notes", n), ("style", st)):
+        if value:
+            picture[key] = value
+        else:
+            picture.pop(key, None)
+    if picture:
+        build["picture"] = picture
+    else:
+        build.pop("picture", None)
+    return build
+
+
+
+def guide_url(class_name, rules_name):
+    """guideFor in the app's equipment.cpp: a guide to playing the class,
+    or "" for a class without one there (Blood Hunter, the Mystic)."""
+    key = slug(class_name)
+    data = class_data(class_name)
+    if not key or not data or data.get("guide", True) is False:
+        return ""
+    pattern = s(o(rules().get("guides")).get("2024" if rules_name == "2024" else "2014"))
+    return pattern.replace("%s", key)

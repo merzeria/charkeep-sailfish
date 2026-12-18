@@ -14,9 +14,13 @@ Page {
         anchors.fill: parent
         model: Store.characters
 
-        header: PageHeader { title: "SailSheet" }
+        header: PageHeader { title: "SailSheet"; description: Store.sample ? qsTr("Sample characters · yours are kept as they are") : "" }
 
         PullDownMenu {
+            MenuItem {
+                text: Store.sample ? qsTr("Back to my characters") : qsTr("Try the sample characters")
+                onClicked: Store.useSample(!Store.sample)
+            }
             MenuItem {
                 text: qsTr("Backups")
                 onClicked: pageStack.push(Qt.resolvedUrl("BackupsPage.qml"))
@@ -36,6 +40,7 @@ Page {
             }
             MenuItem {
                 text: qsTr("Sync with computer")
+                visible: !Store.sample
                 onClicked: pageStack.push(Qt.resolvedUrl("SyncPage.qml"))
             }
             MenuItem {

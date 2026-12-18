@@ -594,6 +594,10 @@ Item {
         })
         after(function() { return page().spells && page().spells.length === 1 }, function() {
             check(page().spells[0].name === "Shield" && page().spells[0].own, "a spell of their own")
+            page().makeCards()
+        })
+        after(function() { return !page().making }, function() {
+            check(/Hollis Æsk spell cards\.pdf$/.test(lastNotice), "spell cards: " + lastNotice)
             MockState.stack.pop()
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ReferencePage.qml"))
             check(page().sections.length > 3 && page().sections[0].title === "Conditions", "rules reference: " + page().sections.length)
@@ -604,11 +608,25 @@ Item {
         })
         after(function() { return page().looked }, function() {
             check(page().list.length > 0, "backups listed")
+            backupsBefore = page().list.length
+            Store.py.call("sailsheet.back_up", [], function() { page().look() })
+        })
+        after(function() { return page().list.length === backupsBefore + 1 || page().list.length >= 10 }, function() {
+            Store.edit("hollis-aesk", "hide_feature", ["Dwarf: Stonecunning", true])
+        })
+        after(function() { return (Store.rawOf("hollis-aesk").extras.hiddenFeatures || []).length === 1 }, function() {
+            var shown = Store.featureSections(Store.character("hollis-aesk"), false)
+            var all = Store.featureSections(Store.character("hollis-aesk"), true)
+            var names = function(list) { var n = []; list.forEach(function(s) { s.features.forEach(function(f) { n.push(f.name + (f.hidden ? "*" : "")) }) }); return n.join() }
+            check(names(shown).indexOf("Stonecunning") < 0 && names(all).indexOf("Dwarf: Stonecunning*") >= 0, "hidden: " + names(all))
             MockState.stack.pop()
             Store.py.call("sailsheet.share_character", ["hollis-aesk"], function(r) { shared = r })
         })
         after(function() { return !!shared }, function() {
             MockState.stack.push(Qt.resolvedUrl("qml/pages/CharacterPage.qml"), { characterId: "hollis-aesk" })
+        })
+        after(function() { return page().guide !== "" }, function() {
+            check(page().guide === "https://rpgbot.net/2024-dnd/classes/fighter/", "guide: " + page().guide)
             page().choosePicture("portrait")
             check(MockState.stack.depth >= 2, "picker opens")
             page().selectedContentProperties = { filePath: "/w/home/Pictures/Bjørn på fjeldet.png" }
@@ -617,7 +635,49 @@ Item {
         after(function() { return !!(Store.rawOf("hollis-aesk").build.picture || {}).portrait }, function() {
             check(/^pictures\/hollis-aesk-portrait-\d+\.png$/.test(Store.rawOf("hollis-aesk").build.picture.portrait), "portrait chosen")
             check(page().portraitSource.indexOf("hollis-aesk-portrait-") > 0, "and shown")
+        })
+        after(function() { return !!Store.rawOf("hollis-aesk").build.picture.token }, function() {
+            var pic = Store.rawOf("hollis-aesk").build.picture
+            check(/^pictures\/hollis-aesk-token-\d+\.png$/.test(pic.token) && pic.crop.size === 0.8, "token cut: " + JSON.stringify(pic))
+            firstToken = pic.token
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/CropPage.qml"), { characterId: "hollis-aesk" })
+            check(page().source.indexOf("hollis-aesk-portrait-") > 0, "crop page shows the portrait")
+            page().cx = 0.3
+            page().size = 0.5
+            page().accept()
+        })
+        after(function() { return Store.rawOf("hollis-aesk").build.picture.token !== firstToken }, function() {
+            var pic = Store.rawOf("hollis-aesk").build.picture
+            check(pic.crop.x === 0.3 && pic.crop.size === 0.5, "new crop: " + JSON.stringify(pic.crop))
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/PromptPage.qml"), { characterId: "hollis-aesk" })
+            find(page(), function(it) { return it.label === "Your notes, like a lost arm or new armour" }).text = "A scar over one eye"
+            page().saveNotes()
+        })
+        after(function() { return (page().prompts.portrait || "").indexOf("scar") > 0 }, function() {
+            check(page().prompts.portrait.indexOf("Hollis Æsk, a Dwarf fighter") === 0, "prompt: " + page().prompts.portrait)
+            check(Store.rawOf("hollis-aesk").build.picture.notes === "A scar over one eye", "notes kept")
+            page().copy("full")
+            check(page().copied === "full", "copied")
             MockState.stack.pop()
+            MockState.stack.pop()
+            Store.makeCard("hollis-aesk", function(r) { cardMade = r })
+        })
+        after(function() { return !!cardMade }, function() {
+            check(cardMade.ok && /Hollis Æsk card\.pdf$/.test(cardMade.path), "card: " + JSON.stringify(cardMade))
+            Store.py.call("sailsheet.card_has_picture", [cardMade.path], function(r) { cardRead = { picture: r } })
+        })
+        after(function() { return !!cardRead }, function() {
+            check(cardRead.picture === true, "the portrait is on the card")
+            mineBefore = Store.characters.length
+            Store.useSample(true)
+        })
+        after(function() { return Store.sample && Store.characters.length === 3 }, function() {
+            check(Store.characters.map(function(c) { return c.name }).join() === "Ysolde Marr,Brindle Underbough,Pell", "samples")
+            check(Store.folder.indexOf("/Sample") > 0, "in their own folder")
+            Store.useSample(false)
+        })
+        after(function() { return !Store.sample && Store.characters.length === mineBefore }, function() {
+            check(Store.character("hollis-aesk") !== null, "back to their own")
 
             check(shared.ok && /Hollis Æsk\.omasheet$/.test(shared.path), "shared: " + JSON.stringify(shared))
             check(page().doneText.indexOf("computer") < 0, "no waiting for the computer: " + page().doneText)
@@ -636,6 +696,13 @@ Item {
     property bool logSaved: false
     property int logCount: 0
     property var shared: null
+    property int backupsBefore: 0
+    property string firstToken: ""
+    property int mineBefore: 0
+    property var cardMade: null
+    property var cardRead: null
+    property string lastNotice: ""
+    Connections { target: Store; onShown: if (total === "") lastNotice = label + " | " + detail }
 
     Timer {
         interval: 50; repeat: true; running: true

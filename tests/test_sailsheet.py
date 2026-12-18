@@ -195,6 +195,22 @@ class ImportTest(unittest.TestCase):
 
 
 
+class SampleTest(unittest.TestCase):
+    def test_sample_in_a_folder_of_its_own(self):
+        home = tempfile.mkdtemp()
+        sailsheet.set_home(home)
+        mine = sailsheet.folder()
+        there = sailsheet.start_sample()
+        self.assertTrue(sailsheet.sample())
+        self.assertNotEqual(there, mine)
+        self.assertEqual(sailsheet.folder(), there)
+        names = [c["name"] for c in json.loads(sailsheet.read_store())["characters"]]
+        self.assertEqual(names, ["Ysolde Marr", "Brindle Underbough", "Pell"])
+        self.assertEqual(sailsheet.sync("192.168.0.2", "1234")["error"], "sample")
+        self.assertEqual(sailsheet.leave_sample(), mine)
+        self.assertFalse(sailsheet.sample())
+
+
 class PictureTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
@@ -215,6 +231,55 @@ class PictureTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), r["stored"])))
         self.assertTrue(sailsheet.drop_picture("bjoern-aeroe", r["stored"]))
         self.assertFalse(os.path.exists(os.path.join(sailsheet.folder(), r["stored"])))
+
+    def test_cuts_a_round_token(self):
+        import struct
+        import zlib
+        # 8x8 RGB, each row with a different filter, as encoders write them.
+        w = h = 8
+        pixels = [[(x * 30 % 256, y * 30 % 256, 99) for x in range(w)] for y in range(h)]
+        raw, prev = b"", [0] * (w * 3)
+        for y in range(h):
+            line = [v for px in pixels[y] for v in px]
+            kind = y % 5
+            out = []
+            for x, v in enumerate(line):
+                left = line[x - 3] if x >= 3 else 0
+                up = prev[x]
+                ul = prev[x - 3] if x >= 3 else 0
+                if kind == 0:
+                    pred = 0
+                elif kind == 1:
+                    pred = left
+                elif kind == 2:
+                    pred = up
+                elif kind == 3:
+                    pred = (left + up) >> 1
+                else:
+                    p = left + up - ul
+                    pa, pb, pc = abs(p - left), abs(p - up), abs(p - ul)
+                    pred = left if pa <= pb and pa <= pc else up if pb <= pc else ul
+                out.append((v - pred) & 255)
+            raw += bytes([kind]) + bytes(out)
+            prev = line
+
+        def chunk(k, b):
+            return struct.pack(">I", len(b)) + k + b + struct.pack(">I", zlib.crc32(k + b) & 0xffffffff)
+        png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+               + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+        got = sailsheet.png_pixels(png)
+        self.assertEqual(got[2][5][3 * 4:3 * 4 + 3], bytes(pixels[5][3]))
+        square = sailsheet.token_scratch()
+        with open(square, "wb") as f:
+            f.write(png)
+        r = sailsheet.make_token("pell", square)
+        self.assertTrue(r["ok"], r)
+        self.assertFalse(os.path.exists(square))
+        w2, h2, rows = sailsheet.png_pixels(open(os.path.join(sailsheet.folder(), r["stored"]), "rb").read())
+        self.assertEqual((w2, h2), (8, 8))
+        self.assertEqual(rows[0][3], 0)          # a corner is clear
+        self.assertEqual(rows[4][4 * 4 + 3], 255)  # the middle is not
+        self.assertEqual(rows[4][4 * 4:4 * 4 + 3], bytes(pixels[4][4]))
 
     def test_refuses_what_is_not_a_picture(self):
         self.assertFalse(sailsheet.place_picture("pell", "full", self.photo("x.png", b"not a picture"))["ok"])

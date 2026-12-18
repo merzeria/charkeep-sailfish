@@ -11,7 +11,9 @@ Page {
     property string characterId: ""
     property var c: Store.character(characterId)
     property var entry: c ? Store.traits[c.id] : null
-    property var sections: Store.featureSections(c)
+    property bool showHidden: false
+    property var sections: Store.featureSections(c, showHidden)
+    property int hiddenCount: c ? Chars.ownFeatures(c).hidden.length : 0
     property var open: ({})
 
     Component.onCompleted: Store.loadTraits(c)
@@ -23,6 +25,14 @@ Page {
     SilicaFlickable {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
+
+        PullDownMenu {
+            visible: page.hiddenCount > 0 || page.showHidden
+            MenuItem {
+                text: page.showHidden ? qsTr("Leave hidden features out") : qsTr("Show hidden features (%1)").arg(page.hiddenCount)
+                onClicked: page.showHidden = !page.showHidden
+            }
+        }
 
         Column {
             id: column
@@ -51,6 +61,16 @@ Page {
                             property bool hasMore: f.text !== "" || f.options.length > 0
                             contentHeight: body.height + 2 * Theme.paddingMedium
                             onClicked: if (hasMore) page.toggle(key)
+                            menu: feature.f.own || feature.f.name === "" ? null : hideMenu
+                            Component {
+                                id: hideMenu
+                                ContextMenu {
+                                    MenuItem {
+                                        text: feature.f.hidden ? qsTr("Show it again") : qsTr("Hide it")
+                                        onClicked: Store.edit(page.characterId, "hide_feature", [feature.f.name, !feature.f.hidden])
+                                    }
+                                }
+                            }
                             Column {
                                 id: body
                                 x: Theme.horizontalPageMargin
@@ -58,7 +78,8 @@ Page {
                                 width: feature.width - 2 * x
                                 Label {
                                     width: parent.width
-                                    text: feature.f.name + (feature.hasMore && !feature.isOpen ? " …" : "")
+                                    text: (feature.f.hidden ? qsTr("(hidden) ") : "") + feature.f.name + (feature.hasMore && !feature.isOpen ? " …" : "")
+                                    opacity: feature.f.hidden ? 0.6 : 1
                                     wrapMode: Text.Wrap
                                     color: feature.highlighted || feature.isOpen ? Theme.highlightColor : Theme.primaryColor
                                 }

@@ -84,6 +84,14 @@ def main():
     with open(os.path.join(HERE, "python", "sheet.py"), "w", encoding="utf-8") as f:
         f.write(sheet)
     print("copied sheet.py from " + app)
+    # The app's sample characters, made up, for trying SailSheet out.
+    os.makedirs(os.path.join(HERE, "python", "sample"), exist_ok=True)
+    for name in ("characters", "session-log", "encounter"):
+        with open(os.path.join(app, "docs", "sample-%s.json" % name), encoding="utf-8") as f:
+            sample = f.read()
+        with open(os.path.join(HERE, "python", "sample", name + ".json"), "w", encoding="utf-8") as f:
+            f.write(sample)
+    print("copied the sample characters from " + app)
     with open(os.path.join(app, "src", "rules.json"), encoding="utf-8") as f:
         rules_text = f.read()
     rules = json.loads(rules_text)

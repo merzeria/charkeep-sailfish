@@ -301,5 +301,46 @@ class Editing(unittest.TestCase):
         self.assertEqual(self.edit(c, "change_bonus", "hp", 1), "", "a sheet's maximum is the sheet's")
 
 
+
+class Hiding(unittest.TestCase):
+    def test_hide_and_show_a_feature(self):
+        c = {"name": "Pell", "className": "Cleric", "level": 1, "rules": "2014", "pdf": "Pell.pdf", "stats": {}}
+        r = rules.edit(json.dumps(c), "hide_feature", "  Channel   Divinity ", True)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["character"]["extras"]["hiddenFeatures"], ["Channel Divinity"])
+        self.assertFalse(rules.edit(json.dumps(r["character"]), "hide_feature", "Channel Divinity", True)["ok"])
+        back = rules.edit(json.dumps(r["character"]), "hide_feature", "Channel Divinity", False)
+        self.assertEqual(back["character"]["extras"]["hiddenFeatures"], [])
+
+
+class Prompts(unittest.TestCase):
+    def test_prompts_as_the_app_writes_them(self):
+        c = {"name": "Bjørn Ærø", "className": "Fighter", "level": 3, "rules": "2014", "pdf": "x.pdf",
+             "subclass": {"name": "Gunslinger"},
+             "equipment": {"armor": {"name": "Studded Leather"}, "shield": {"magic": 0},
+                           "weapons": [{"name": "Pistol"}, {"name": "Pistol"}, {"name": "Dagger"}]},
+             "build": {"picture": {"notes": "  Missing his  left ear", "style": "Ink sketch."}}}
+        r = rules.picture_prompts(json.dumps(c), {"species": "Giff", "gender": "Male", "age": "44", "weight": "300",
+                                                 "eyes": "brown", "text": "Always smiling."})
+        self.assertEqual(r["portrait"],
+                         "Bjørn Ærø, a male Giff (a hippopotamus-headed humanoid) fighter (Gunslinger), aged 44. "
+                         "Looks: weight: 300 lb; eyes: brown. Always smiling. Wearing studded leather and a shield. "
+                         "Armed with pistol, dagger. Missing his left ear. Head-and-shoulders portrait, facing the viewer. Ink sketch.")
+        self.assertTrue(rules.picture_prompts(json.dumps({"name": "Pell"}))["full"].startswith("Pell, a fantasy adventurer."))
+        self.assertTrue(rules.picture_prompts(json.dumps({"name": "Pell"}))["full"].endswith(rules.DEFAULT_PICTURE_STYLE + "."))
+
+    def test_notes_kept_in_the_build(self):
+        b = rules.picture_notes({"species": "Elf"}, " Æblerød kappe\n", "")
+        self.assertEqual(b, {"species": "Elf", "picture": {"notes": "Æblerød kappe"}})
+        self.assertIsNone(rules.picture_notes(b, "Æblerød kappe", ""))
+        self.assertEqual(rules.picture_notes(b, "", ""), {"species": "Elf"})
+
+
+class Guides(unittest.TestCase):
+    def test_guide_for_a_class(self):
+        self.assertEqual(rules.guide_url("Fighter", "2024"), "https://rpgbot.net/2024-dnd/classes/fighter/")
+        self.assertEqual(rules.guide_url("Fighter", "2014"), "https://rpgbot.net/dnd5/characters/classes/fighter/")
+        self.assertEqual(rules.guide_url("Nobody", "2014"), "")
+
 if __name__ == "__main__":
     unittest.main()

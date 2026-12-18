@@ -14,6 +14,17 @@ ApplicationWindow {
     // What was just rolled, over whatever page is open.
     RollBanner { id: banner }
 
+    // Cuts tokens for Store.cutToken, out of sight; kept here so a page
+    // closing doesn't stop one being cut.
+    TokenMaker {
+        x: -4000
+        Component.onCompleted: Store.tokenMaker = this
+    }
+    PictureShrinker {
+        x: -8000
+        Component.onCompleted: Store.shrinker = this
+    }
+
     Connections {
         target: Store
         // A page that lists the rolls itself (the dice tray) needs no banner

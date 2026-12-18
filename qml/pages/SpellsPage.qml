@@ -76,6 +76,35 @@ Page {
         })
     }
 
+    // Cards for the spells shown, as the app's Spell cards: nine to a page,
+    // to print and cut out. The sheet's shorthand ("1A", "D: 1m") made words.
+    property bool making: false
+    function timeText(t) {
+        return String(t || "").replace(/^1A\b/, "Action").replace(/^1BA\b/, "Bonus action").replace(/^1R\b/, "Reaction")
+    }
+    function notesText(s) {
+        return String(s.notes || "").split(/,\s*/).filter(function(part) {
+            return part !== "" && !/^D:/.test(part) && !/^[VSM](\/[VSM])*$/.test(part) && String(s.range || "").indexOf(part) < 0
+        }).join(", ")
+    }
+    function makeCards() {
+        var out = []
+        var shown = spells.filter(function(s) { return !onlyPrepared || ready(s) })
+        for (var i = 0; i < shown.length; i++) {
+            var s = shown[i]
+            out.push({ name: String(s.name).replace(/\s*\[[^\]]*\]\s*$/, "").replace(/\s*\([^)]*\)\s*$/, ""), level: s.level,
+                       time: timeText(s.time), range: s.range || "", components: s.components || "", duration: s.duration || "",
+                       notes: notesText(s) })
+        }
+        if (out.length === 0) return
+        making = true
+        Store.py.call("sailsheet.spell_cards", [JSON.stringify(Store.rawOf(characterId)), out, Chars.rulesOf(c)], function(r) {
+            if (page) page.making = false
+            if (r && r.ok) Store.notify(qsTr("%1 spell cards made").arg(r.count), r.path.replace(/^.*\/Documents\//, "Documents/"))
+            else Store.notify(qsTr("Couldn't make the cards"), "")
+        })
+    }
+
     function levelTitle(level) {
         return level === 0 ? qsTr("Cantrips") : level > 0 ? qsTr("Level %1").arg(level) : qsTr("Level not known")
     }
@@ -102,7 +131,12 @@ Page {
         contentHeight: column.height + Theme.paddingLarge
 
         PullDownMenu {
-            busy: page.listLoading
+            busy: page.listLoading || page.making
+            MenuItem {
+                text: page.onlyPrepared ? qsTr("Cards for the prepared spells") : qsTr("Spell cards")
+                visible: page.spells.length > 0
+                onClicked: page.makeCards()
+            }
             MenuItem { text: qsTr("A spell of your own"); onClicked: pageStack.push(ownSpellDialog) }
             MenuItem { text: qsTr("Add a spell"); onClicked: page.addSpell() }
             MenuItem {

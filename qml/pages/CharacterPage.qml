@@ -22,6 +22,10 @@ Page {
     property string critWeapon: ""
 
     property bool reading: false
+    // A guide to playing the class, as the app's Guide button opens.
+    property string guide: ""
+    function lookGuide() { if (c) Store.py.call("rules.guide_url", [c.className, c.rules], function(u) { if (page) page.guide = u || "" }) }
+    onCChanged: lookGuide()
     property var slots: Store.slotsOf(c)
     // Whether to offer spells: a spellcaster's numbers, slots, or spells
     // on the sheet or from Omasheet.
@@ -29,6 +33,7 @@ Page {
                                  || Chars.spellsOf(c, Store.bookOf(c), {}).length > 0)
 
     Component.onCompleted: {
+        lookGuide()
         Store.coverId = characterId
         Store.loadSpellbook(c)
     }
@@ -68,19 +73,27 @@ Page {
             build.picture = picture
             Store.change(id, { build: build })
             for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [id, old[i]])
+            // The app cuts a new token from a new portrait, or from a full
+            // picture while there's no portrait: so does the phone.
+            if (kind === "portrait" || !picture.portrait) Store.cutToken(id, Store.defaultCrop(kind === "full"))
         })
     }
-    function removePicture(kind) {
+    RemorsePopup { id: pictureRemorse }
+
+    function removePictures() {
         var raw = Store.rawOf(characterId)
         var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
         var picture = build.picture && typeof build.picture === "object" ? build.picture : {}
-        var old = [picture[kind]]
-        delete picture[kind]
-        if (kind === "portrait" || !picture.portrait) { old.push(picture.token); delete picture.token; delete picture.crop }
+        var old = [picture.portrait, picture.full, picture.token]
+        delete picture.portrait
+        delete picture.full
+        delete picture.token
+        delete picture.crop
         build.picture = picture
         Store.change(characterId, { build: build })
         for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [characterId, old[i]])
     }
+
 
     function showPictures() {
         var list = []
@@ -363,6 +376,37 @@ Page {
             MenuItem {
                 text: page.pictures.full ? qsTr("Another full picture") : qsTr("Choose a full picture")
                 onClicked: page.choosePicture("full")
+            }
+            MenuItem {
+                text: qsTr("Picture prompt")
+                onClicked: pageStack.push(Qt.resolvedUrl("PromptPage.qml"), { characterId: page.characterId })
+            }
+            MenuItem {
+                text: qsTr("The token's crop")
+                visible: page.portraitSource !== ""
+                onClicked: pageStack.push(Qt.resolvedUrl("CropPage.qml"), { characterId: page.characterId })
+            }
+            MenuItem {
+                text: qsTr("Remove the pictures")
+                visible: page.portraitSource !== ""
+                onClicked: pictureRemorse.execute(qsTr("Removing the pictures"), function() { page.removePictures() })
+            }
+            MenuItem {
+                text: qsTr("Guide to playing a %1").arg(page.c ? page.c.className : "")
+                visible: page.guide !== ""
+                onClicked: Qt.openUrlExternally(page.guide)
+            }
+            MenuItem {
+                text: qsTr("Make a character card")
+                onClicked: {
+                    page.reading = true
+                    Store.loadTraits(page.c)
+                    Store.makeCard(page.characterId, function(r) {
+                        if (page) page.reading = false
+                        if (r && r.ok) Store.notify(qsTr("Card made"), r.path.replace(/^.*\/Documents\//, "Documents/"))
+                        else Store.notify(qsTr("Couldn't make the card"), "")
+                    })
+                }
             }
             MenuItem {
                 text: qsTr("Share as a file")
