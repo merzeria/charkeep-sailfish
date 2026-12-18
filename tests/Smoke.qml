@@ -26,6 +26,12 @@ Item {
         for (var i = 0; i < it.children.length; i++) { var f = findBanner(it.children[i]); if (f) return f }
         return null
     }
+    function bannerText(b) {
+        var out = []
+        function walk(it) { if (it.text !== undefined && typeof it.text === "string") out.push(it.text); for (var i = 0; i < it.children.length; i++) walk(it.children[i]) }
+        walk(b)
+        return out.join(" ")
+    }
     function page() { return MockState.stack.currentPage }
     function after(test, then) { steps.push({ test: test, then: then }) }
     function find(item, test) {
@@ -328,6 +334,62 @@ Item {
             check(now.kind === "pc", "a defeated goblin is skipped: " + now.name)
             p.nextTurn()
             check(Store.fight.round === 2 && p.rows[0].current, "round 2 at the top")
+            // Group rolls: the goblins' stat blocks can't be had offline,
+            // so their bonus isn't known; Ysolde's DEX save is the sheet's.
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/GroupRollPage.qml"))
+            var g = page()
+            g.who = "everyone"
+            g.roll()
+            check(g.result.results.length === 3 && g.result.what === "save:dex", "everyone rolls: " + JSON.stringify(g.result))
+            var ys = g.result.results.filter(function(r) { return r.kind === "pc" })[0]
+            check(ys.known && ys.natural === 10 && ys.total === 10 + Chars.saveBonus(Chars.statsOf(Store.character("ysolde-marr")), "dex"), "Ysolde's save: " + JSON.stringify(ys))
+            check(g.result.results.filter(function(r) { return r.kind === "monster" }).every(function(r) { return !r.known }), "monsters' bonus not known offline")
+            var withDc = Fight.groupRoll(Store.fight, Store.characters, { srd_goblin: { name: "Goblin", abilities: { dex: { score: 14, mod: 2 } }, saves: { dex: 2 }, skills: { stealth: 6 } } },
+                                         "check:stealth", "monsters", 15, "adv")
+            check(withDc.results.length === 2 && withDc.results[0].bonus === 6 && withDc.results[0].rolls.length === 2 && withDc.results[0].pass === true,
+                  "monsters' stealth with advantage and DC: " + JSON.stringify(withDc.results[0]))
+            MockState.stack.pop()
+
+            // Concentration: a goblin concentrating takes damage; then drops.
+            var gob = p.rows.filter(function(r) { return r.name === "Goblin 2" })[0]
+            p.set(Fight.setMonsterConcentration(Store.fight, gob.key, "Bless"))
+            check(page().rows.filter(function(r) { return r.key === gob.key })[0].concentration === "Bless", "goblin concentrating")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/MonsterPage.qml"), { key: gob.key })
+            var mp = page()
+            check(mp.block && (mp.block.missing || mp.block.loading), "no stat block offline: " + JSON.stringify(mp.block))
+            Store.blocks = Store.withKey(Store.blocks, "srd_goblin", { name: "Goblin Warrior", size: "Small", type: "Fey", ac: 15, hp: 10, dice: "3d6",
+                abilities: { str: { score: 8, mod: -1 }, dex: { score: 15, mod: 2 }, con: { score: 10, mod: 0 } }, saves: { str: -1, dex: 2, con: 0 },
+                skills: { stealth: 6 }, passive: 9, languages: "Common, Goblin", cr: "1/4", xp: 50, traits: [],
+                actions: [{ name: "Scimitar", kind: "action", text: "Melee Attack Roll: +4 <x>", hit: 4, damage: "1d6+2", damageType: "slashing" },
+                          { name: "Nimble Escape", kind: "bonus", text: "Disengage or Hide." }] })
+            check(mp.block.name === "Goblin Warrior" && mp.abilityLine() === "STR 8 (-1)  DEX 15 (+2)  CON 10 (+0)" && mp.skillsLine() === "Stealth +6"
+                  && mp.savesLine() === "", "stat block lines: " + mp.abilityLine() + " | " + mp.skillsLine())
+            var banner = findBanner(MockState.window)
+            mp.changeHp("2")
+            check(banner.shown && /DC 10 Constitution/.test(Store.history.length >= 0 ? bannerText(banner) : ""), "concentration save: " + bannerText(banner))
+            check(mp.row.concentration === "Bless", "still concentrating")
+            mp.changeHp("99")
+            check(mp.row.concentration === "" && /ends/.test(bannerText(banner)), "ends at 0: " + bannerText(banner))
+            MockState.stack.pop()
+            p = page()
+
+            // A character concentrating, from casting: Ysolde's page.
+            Store.change("ysolde-marr", { extras: Fight.withConcentration(Store.character("ysolde-marr"), "Hunter's Mark") })
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/CharacterPage.qml"), { characterId: "ysolde-marr" })
+            var yp = page()
+            var ymax = Store.character("ysolde-marr").hp.max
+            yp.changeHp("=" + ymax)
+            var hurt = Math.min(ymax - 1, 24)
+            yp.changeHp(String(hurt))
+            check(Fight.concentrationOfCharacter(Store.character("ysolde-marr")) === "Hunter's Mark"
+                  && new RegExp("DC " + Math.max(10, Math.floor(hurt / 2)) + " Constitution").test(bannerText(banner)),
+                  "character's save after " + hurt + " damage: " + bannerText(banner))
+            yp.setConcentration("")
+            check(Fight.concentrationOfCharacter(Store.character("ysolde-marr")) === "", "ended by hand")
+            yp.changeHp("=3")
+            MockState.stack.pop()
+            p = page()
+
             p.endFight()
             check(Store.fight.round === 0 && p.rows.length === 1, "the monsters leave")
         })
@@ -348,7 +410,7 @@ Item {
                 check(kinds.indexOf(want) >= 0, "logged a " + want + ": " + kinds.join())
             }
             check(says.some(function(t) { return /^Wren Æsk reached level 4$/.test(t) }), "level-up in words: " + says.join(" | "))
-            check(says.some(function(t) { return /^A fight with Goblin ×2 ended after 2 rounds: 1 of 2 defeated$/.test(t) }), "the fight in words")
+            check(says.some(function(t) { return /^A fight with Goblin ×2 ended after 2 rounds: 2 of 2 defeated$/.test(t) }), "the fight in words")
             MockState.stack.push(Qt.resolvedUrl("qml/pages/SessionLogPage.qml"))
             var lp = page()
             check(lp.session && lp.session.number === 1 && lp.session.entries.length === Store.sessionLog.entries.length, "one session so far")

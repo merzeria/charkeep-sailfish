@@ -91,6 +91,7 @@ function row(o, e, characters) {
     r.conditions = Res.conditionsOf(c)
     r.exhaustion = Res.exhaustionOf(c)
     r.deathSaves = Res.deathSaves(c)
+    r.concentration = concentrationOfCharacter(c)
   } else {
     r.name = o.name
     r.line = o.type || ""
@@ -98,6 +99,8 @@ function row(o, e, characters) {
     r.ac = typeof o.ac === "number" ? o.ac : null
     r.conditions = Array.isArray(o.conditions) ? o.conditions : []
     r.exhaustion = 0
+    r.concentration = clean(o.concentration, 60)
+    r.ref = o.ref || ""
   }
   r.down = r.hp.max > 0 && r.hp.current <= 0
   r.current = e.turn !== "" && e.turn === o.key
@@ -329,4 +332,92 @@ function summary(e, characters) {
   }
   return { total: total, defeated: defeated,
            names: kinds.map(function(k) { return counts[k] > 1 ? k + " ×" + counts[k] : k }).join(", ") }
+}
+
+// ---- The DM's side: concentration, stat blocks and group rolls.
+
+function abilityOfSkill(key) {
+  for (var i = 0; i < Chars.SKILLS.length; i++) if (Chars.SKILLS[i][0] === key) return Chars.SKILLS[i][1]
+  return ""
+}
+
+// What a combatant is concentrating on: a character's is their own
+// (extras.table.concentration, as the app and the bar plugin keep it).
+function concentrationOf(o, characters) {
+  if (o.kind === "pc") return concentrationOfCharacter(find(characters, o.id))
+  return clean(o.concentration, 60)
+}
+
+function concentrationOfCharacter(c) {
+  return clean(Res.tableOf(c).concentration, 60)
+}
+
+// The character's extras with concentration set, or taken away with "".
+function withConcentration(c, spell) {
+  var text = clean(spell, 60)
+  return Res.withTable(c, function(t) {
+    if (text) t.concentration = text
+    else delete t.concentration
+  })
+}
+
+function setMonsterConcentration(e, key, spell) {
+  var i = indexOf(e, key)
+  if (i < 0) return e
+  var out = copy(e)
+  var text = clean(spell, 60)
+  if (text) out.combatants[i].concentration = text
+  else delete out.combatants[i].concentration
+  return out
+}
+
+// After damage to someone concentrating: the Constitution save it calls
+// for (DC 10 or half the damage, 30 at most), or the end of it at 0 hit
+// points. {ends, dc} or null when there's nothing to say.
+function concentrationCheck(spell, damage, down) {
+  if (!spell || !(damage > 0)) return null
+  if (down) return { ends: true, dc: 0 }
+  return { ends: false, dc: Math.min(30, Math.max(10, Math.floor(damage / 2))) }
+}
+
+// A bonus to a save ("save:dex") or check ("check:stealth", "check:str"),
+// and whether it's known (a monster without its stat block isn't).
+function bonusFor(o, characters, blocks, what) {
+  var parts = String(what).split(":"), kind = parts[0], name = parts[1]
+  if (o.kind === "pc") {
+    var stats = Chars.statsOf(find(characters, o.id))
+    if (kind === "save") return { bonus: Chars.saveBonus(stats, name), known: !!stats }
+    if (abilityOfSkill(name)) return { bonus: Chars.skillBonus(stats, name), known: !!stats }
+    return { bonus: Chars.abilityMod(stats, name), known: !!stats }
+  }
+  var block = blocks[o.ref]
+  if (!block) return { bonus: 0, known: false }
+  var mods = {}
+  for (var a in (block.abilities || {})) mods[a] = block.abilities[a].mod
+  if (kind === "save") return { bonus: block.saves && block.saves[name] !== undefined ? block.saves[name] : mods[name] || 0, known: true }
+  if (block.skills && block.skills[name] !== undefined) return { bonus: block.skills[name], known: true }
+  // A skill a monster isn't proficient in: its ability's modifier.
+  return { bonus: mods[abilityOfSkill(name) || name] || 0, known: true }
+}
+
+// Everyone of `who` ("party", "monsters", "everyone") rolls `what`, in the
+// turn order; dc 0 rolls without one; mode "normal", "adv" or "dis".
+function groupRoll(e, characters, blocks, what, who, dc, mode) {
+  var results = []
+  var list = rows(e, characters)
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i]
+    var monster = r.kind === "monster"
+    if ((who === "party" && monster) || (who === "monsters" && !monster)) continue
+    var o = e.combatants[indexOf(e, r.key)]
+    var b = bonusFor(o, characters, blocks, what)
+    var rolls = [roller(20)]
+    if (mode === "adv" || mode === "dis") rolls.push(roller(20))
+    var natural = rolls.length > 1 ? (mode === "adv" ? Math.max(rolls[0], rolls[1]) : Math.min(rolls[0], rolls[1])) : rolls[0]
+    var out = { key: r.key, name: r.name, kind: r.kind, rolls: rolls, natural: natural, bonus: b.bonus,
+                total: natural + b.bonus, known: b.known }
+    if (dc > 0) out.pass = natural + b.bonus >= dc
+    results.push(out)
+  }
+  return { what: what, who: who, dc: clamp(dc, 0, 40), mode: mode, results: results }
 }

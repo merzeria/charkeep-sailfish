@@ -16,6 +16,11 @@ Page {
 
     Component.onCompleted: Store.loadFight()
 
+    // Stat blocks for the monsters, for group rolls and their pages.
+    onRowsChanged: {
+        for (var i = 0; i < rows.length; i++) if (rows[i].ref) Store.loadBlock(rows[i].ref)
+    }
+
     function set(next) { Store.setFight(next) }
 
     function hpText(r) {
@@ -35,6 +40,7 @@ Page {
         else if (r.down) parts.push(r.kind === "monster" ? qsTr("defeated") : qsTr("down"))
         if (r.conditions.length) parts.push(r.conditions.join(", "))
         if (r.exhaustion > 0) parts.push(qsTr("exhaustion %1").arg(r.exhaustion))
+        if (r.concentration) parts.push(qsTr("concentrating on %1").arg(r.concentration))
         return parts.join(" · ")
     }
 
@@ -77,6 +83,11 @@ Page {
                     return !Store.fight.combatants.some(function(o) { return o.kind === "pc" && o.id === c.id })
                 })
                 onClicked: page.set(Fight.addParty(Store.fight, Store.characters))
+            }
+            MenuItem {
+                text: qsTr("Group roll")
+                visible: page.rows.length > 0
+                onClicked: pageStack.push(Qt.resolvedUrl("GroupRollPage.qml"))
             }
             MenuItem {
                 text: qsTr("Roll initiative")

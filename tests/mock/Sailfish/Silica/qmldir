@@ -35,3 +35,4 @@ DialogHeader 1.0 DialogHeader.qml
 singleton Clipboard 1.0 Clipboard.qml
 SlideshowView 1.0 SlideshowView.qml
 singleton Orientation 1.0 Orientation.qml
+ComboBox 1.0 ComboBox.qml

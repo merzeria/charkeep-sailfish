@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
 import "../js/LevelUp.js" as LevelUp
+import "../js/Encounter.js" as Fight
 import "../js/Dice.js" as Dice
 import "../components"
 
@@ -74,8 +75,17 @@ Page {
         var result = Chars.applyHpInput(input, c.hp)
         if (!result.ok) return false
         var damage = result.kind === "-"
-        setHp(result.hp, Res.afterHp(c, result.hp, null, damage))
+        var spell = Fight.concentrationOfCharacter(c)
+        var lost = (c.hp.current + c.hp.temp) - (result.hp.current + result.hp.temp)
+        var extras = Res.afterHp(c, result.hp, null, damage)
+        if (damage && Store.concentrationAfterDamage(c.name, spell, lost, result.hp.current <= 0 && result.hp.max > 0))
+            extras = Fight.withConcentration({ extras: extras || c.extras }, "")
+        setHp(result.hp, extras)
         return true
+    }
+
+    function setConcentration(spell) {
+        Store.change(c.id, { extras: Fight.withConcentration(c, spell) })
     }
 
     function setHp(hp, extras) {
@@ -417,6 +427,29 @@ Page {
                         : conditionsRow.on.concat(conditionsRow.tired > 0 ? [qsTr("Exhaustion %1").arg(conditionsRow.tired)] : []).join(", ")
                     truncationMode: TruncationMode.Fade
                     color: conditionsRow.on.length > 0 || conditionsRow.tired > 0 ? Theme.highlightColor : Theme.secondaryColor
+                }
+            }
+
+            // ---- Concentration: set when a concentration spell is cast,
+            // ended by hand or by dropping to 0.
+
+            ListItem {
+                id: concentrationRow
+                width: column.width
+                contentHeight: Theme.itemSizeSmall
+                property string spell: page.c ? Fight.concentrationOfCharacter(page.c) : ""
+                visible: spell !== ""
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("End concentration"); onClicked: page.setConcentration("") }
+                }
+                onClicked: openMenu()
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    anchors.verticalCenter: parent.verticalCenter
+                    truncationMode: TruncationMode.Fade
+                    color: Theme.highlightColor
+                    text: qsTr("Concentrating on %1").arg(concentrationRow.spell)
                 }
             }
 

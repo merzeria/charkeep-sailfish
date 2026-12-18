@@ -1,5 +1,6 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
+import "../js/Encounter.js" as Fight
 import "../components"
 import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
@@ -36,13 +37,25 @@ Page {
         return out
     }
 
+    // A spell that needs concentration takes the place of any other.
+    property bool concentration: /concentration/i.test((s && s.duration || "") + " " + (info.duration || "") + " " + (s && s.name || ""))
+
+    function concentrate() {
+        if (!concentration) return
+        var before = Fight.concentrationOfCharacter(c)
+        Store.change(c.id, { extras: Fight.withConcentration(c, plainName) })
+        if (before && before !== plainName) Store.notify(qsTr("Concentrating on %1").arg(plainName), qsTr("%1 ends.").arg(before))
+    }
+
     function cast(way) {
         if (way.slot === 0) {
             Store.notify(qsTr("%1, as a ritual").arg(plainName), qsTr("No slot used; it takes 10 minutes longer."))
             Store.logEntry({ kind: "cast", id: c.id, name: c.name, spell: plainName, slot: 0 })
+            concentrate()
         } else if (Store.useSlot(c, way.slot, 1)) {
             Store.notify(qsTr("Cast %1").arg(plainName), way.slot < 0 ? qsTr("Used a pact slot") : qsTr("Used a level %1 slot").arg(way.slot))
             Store.logEntry({ kind: "cast", id: c.id, name: c.name, spell: plainName, slot: way.slot })
+            concentrate()
         }
     }
 

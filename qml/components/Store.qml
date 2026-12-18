@@ -328,6 +328,35 @@ Item {
         return true
     }
 
+    // Monsters' stat blocks by their Open5e key, as they arrive (sheet.py
+    // keeps each for offline use): the block, or {loading} / {missing}.
+    property var blocks: ({})
+
+    function loadBlock(ref) {
+        if (!/^[a-z0-9_-]{1,100}$/.test(String(ref || "")) || blocks[ref]) return
+        blocks = withKey(blocks, ref, { loading: true })
+        py.call("sailsheet.sheet", ["creature", ref], function(r) {
+            blocks = withKey(blocks, ref, r && r.ok && r.creature ? r.creature : { missing: true })
+        })
+    }
+
+    // Only the blocks that arrived, for group rolls.
+    function knownBlocks() {
+        var out = {}
+        for (var k in blocks) if (blocks[k] && blocks[k].name) out[k] = blocks[k]
+        return out
+    }
+
+    // Concentration after damage, said in the banner: the save to keep it,
+    // or that it ends at 0 hit points. True when it ended.
+    function concentrationAfterDamage(name, spell, damage, down) {
+        var check = Fight.concentrationCheck(spell, damage, down)
+        if (!check) return false
+        if (check.ends) notify(qsTr("%1's concentration ends").arg(name), qsTr("%1 is down, and %2 ends.").arg(name).arg(spell))
+        else notify(qsTr("Concentration: DC %1").arg(check.dc), qsTr("%1 is concentrating on %2: a DC %3 Constitution save to keep it.").arg(name).arg(spell).arg(check.dc))
+        return check.ends
+    }
+
     function loadMonsters(rules) {
         rules = rules === "2024" ? "2024" : "2014"
         if (monstersLoading || (monsterRules === rules && monsterList.length > 0)) return
