@@ -1,0 +1,227 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import "../components"
+import "../js/Characters.js" as Chars
+import "../js/Resources.js" as Res
+
+// A character's spell slots and spells, by level, as the bar plugin and the
+// Omasheet app keep them: slots used in extras.table, prepared spells in
+// extras.spellbook.prepared. Tap a spell for what it does and to cast it.
+Page {
+    id: page
+    property string characterId: ""
+    property var c: Store.character(characterId)
+    property var book: Store.bookOf(c)
+    property var entry: c ? Store.spellbooks[c.id] : null
+    property var spells: Chars.spellsOf(c, book, Store.spellTexts)
+    property var slots: Store.slotsOf(c)
+    property bool prepares: !!c && Res.preparesSpells(c)
+    property var prepared: Chars.preparedNames(c, spells)
+    property bool onlyPrepared: false
+    property var stats: Chars.statsOf(c)
+
+    Component.onCompleted: Store.loadSpellbook(c)
+
+    // Spells known only by name get their level from the wiki.
+    onSpellsChanged: {
+        for (var i = 0; i < spells.length; i++)
+            if (spells[i].level < 0) Store.loadSpellText(spells[i].name, Chars.rulesOf(c))
+    }
+
+    // Whether a spell needs preparing: with several classes, only one cast
+    // through a class that prepares.
+    function needsPreparing(s) {
+        if (!c || !Res.multiclassed(c)) return prepares
+        var key = Res.classKey(s["class"] || "") || Res.classKey(c.className)
+        return ["cleric", "druid", "wizard", "paladin", "artificer"].indexOf(key) >= 0
+    }
+
+    function ready(s) {
+        return !prepares || !needsPreparing(s) || s.level === 0 || Chars.alwaysPrepared(s)
+               || prepared.indexOf(s.name.toLowerCase()) >= 0
+    }
+
+    function levelTitle(level) {
+        return level === 0 ? qsTr("Cantrips") : level > 0 ? qsTr("Level %1").arg(level) : qsTr("Level not known")
+    }
+
+    function groups() {
+        var shown = spells.filter(function(s) { return !onlyPrepared || ready(s) })
+        var levels = []
+        for (var i = 0; i < shown.length; i++) if (levels.indexOf(shown[i].level) < 0) levels.push(shown[i].level)
+        levels.sort(function(a, b) { return (a < 0 ? 99 : a) - (b < 0 ? 99 : b) })
+        return levels.map(function(level) {
+            return { level: level, spells: shown.filter(function(s) { return s.level === level }) }
+        })
+    }
+
+    function pips(left, used) {
+        var out = ""
+        for (var i = 0; i < left; i++) out += "●"
+        for (var j = 0; j < used; j++) out += "○"
+        return out
+    }
+
+    SilicaFlickable {
+        anchors.fill: parent
+        contentHeight: column.height + Theme.paddingLarge
+
+        PullDownMenu {
+            visible: page.prepares
+            MenuItem {
+                text: page.onlyPrepared ? qsTr("Show every spell") : qsTr("Show only prepared spells")
+                onClicked: page.onlyPrepared = !page.onlyPrepared
+            }
+        }
+
+        Column {
+            id: column
+            width: parent.width
+
+            PageHeader {
+                title: qsTr("Spells")
+                description: page.c ? page.c.name : ""
+            }
+
+            Row {
+                width: parent.width
+                visible: !!page.stats && !!page.stats.spellDc
+                StatCell {
+                    width: parent.width / 2
+                    value: page.stats && page.stats.spellAtk !== null && page.stats.spellAtk !== undefined ? Store.signed(page.stats.spellAtk) : "–"
+                    caption: qsTr("Spell attack")
+                    rolls: !!page.stats && page.stats.spellAtk !== null && page.stats.spellAtk !== undefined
+                    onClicked: Store.rollCheck(qsTr("Spell attack"), page.stats.spellAtk)
+                }
+                StatCell {
+                    width: parent.width / 2
+                    value: page.stats && page.stats.spellDc ? page.stats.spellDc : "–"
+                    caption: qsTr("Spell save DC")
+                    rolls: false
+                }
+            }
+
+            // ---- Slots
+
+            SectionHeader {
+                text: qsTr("Spell slots · tap to use, hold to give back")
+                visible: page.slots.slots.length > 0 || !!page.slots.pact
+            }
+            Repeater {
+                model: page.slots.slots
+                ListItem {
+                    width: column.width
+                    contentHeight: Theme.itemSizeSmall
+                    onClicked: Store.useSlot(page.c, modelData.level, 1)
+                    onPressAndHold: Store.useSlot(page.c, modelData.level, -1)
+                    Label {
+                        x: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: page.levelTitle(modelData.level)
+                    }
+                    Label {
+                        anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                        text: page.pips(modelData.left, modelData.used)
+                        font.pixelSize: Theme.fontSizeLarge
+                        color: modelData.left > 0 ? Theme.highlightColor : Theme.secondaryColor
+                    }
+                }
+            }
+            ListItem {
+                width: column.width
+                contentHeight: Theme.itemSizeSmall
+                visible: !!page.slots.pact
+                onClicked: Store.useSlot(page.c, -1, 1)
+                onPressAndHold: Store.useSlot(page.c, -1, -1)
+                Label {
+                    x: Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: page.slots.pact ? qsTr("Pact slots (level %1)").arg(page.slots.pact.level) : ""
+                }
+                Label {
+                    anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    text: page.slots.pact ? page.pips(page.slots.pact.left, page.slots.pact.used) : ""
+                    font.pixelSize: Theme.fontSizeLarge
+                    color: page.slots.pact && page.slots.pact.left > 0 ? Theme.highlightColor : Theme.secondaryColor
+                }
+            }
+
+            // ---- Spells, by level
+
+            Repeater {
+                model: page.groups()
+                Column {
+                    id: group
+                    width: column.width
+                    property var g: modelData
+                    SectionHeader { text: page.levelTitle(group.g.level) }
+                    Repeater {
+                        model: group.g.spells
+                        ListItem {
+                            id: spellItem
+                            width: column.width
+                            contentHeight: Theme.itemSizeMedium
+                            property var s: modelData
+                            property bool isReady: page.ready(s)
+                            property var info: Store.spellTexts[Chars.spellKey(s.name)] || {}
+                            onClicked: pageStack.push(Qt.resolvedUrl("SpellPage.qml"),
+                                                      { characterId: page.characterId, spellName: s.name })
+                            menu: ContextMenu {
+                                MenuItem {
+                                    visible: page.prepares && page.needsPreparing(spellItem.s) && spellItem.s.level > 0
+                                             && !Chars.alwaysPrepared(spellItem.s)
+                                    text: spellItem.isReady ? qsTr("Unprepare") : qsTr("Prepare")
+                                    onClicked: Store.setPrepared(page.c, page.spells, spellItem.s.name, !spellItem.isReady)
+                                }
+                            }
+                            Column {
+                                x: Theme.horizontalPageMargin
+                                width: parent.width - 2 * x - mark.width
+                                anchors.verticalCenter: parent.verticalCenter
+                                Label {
+                                    width: parent.width
+                                    text: spellItem.s.name
+                                    truncationMode: TruncationMode.Fade
+                                    color: spellItem.highlighted ? Theme.highlightColor
+                                         : spellItem.isReady ? Theme.primaryColor : Theme.secondaryColor
+                                }
+                                Label {
+                                    width: parent.width
+                                    text: [spellItem.s.time || spellItem.info.time || "", spellItem.s.range || spellItem.info.range || "",
+                                           spellItem.s.saveHit || "", spellItem.s.duration || spellItem.info.duration || ""]
+                                          .filter(function(t) { return t !== "" }).join(" · ")
+                                    visible: text !== ""
+                                    truncationMode: TruncationMode.Fade
+                                    font.pixelSize: Theme.fontSizeExtraSmall
+                                    color: Theme.secondaryColor
+                                }
+                            }
+                            Label {
+                                id: mark
+                                anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                                text: Chars.alwaysPrepared(spellItem.s) ? "◆" : page.prepares && spellItem.isReady && spellItem.s.level > 0 ? "●" : ""
+                                color: Theme.highlightColor
+                            }
+                        }
+                    }
+                }
+            }
+
+            Item { width: 1; height: Theme.paddingLarge }
+        }
+
+        ViewPlaceholder {
+            enabled: !!page.c && page.spells.length === 0 && !(page.entry && page.entry.loading)
+            text: page.entry && page.entry.failed ? qsTr("Couldn't read the spells on the sheet") : qsTr("No spells")
+            hintText: page.c && page.c.pdf === "" ? qsTr("This character has no sheet, and no spells from Omasheet.") : ""
+        }
+
+        VerticalScrollDecorator {}
+    }
+
+    BusyIndicator {
+        anchors.centerIn: parent
+        size: BusyIndicatorSize.Large
+        running: !!page.entry && page.entry.loading
+    }
+}

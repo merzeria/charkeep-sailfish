@@ -34,6 +34,20 @@ class PdfTest(unittest.TestCase):
         self.assertEqual(sailsheet.add_pdf(self.path)["pdf"], os.path.join(sailsheet.folder(), "Wren Æsk 2.pdf"))
         self.assertTrue(sailsheet.sheet_stats(r["pdf"])["ok"])
 
+    def test_spellbook_from_the_sheet(self):
+        book = sailsheet.spellbook(self.path)
+        self.assertTrue(book["ok"], book)
+        names = [(x["name"], x["level"], x["prepared"]) for x in book["spells"]]
+        self.assertEqual(names, [("Fire Bolt", 0, ""), ("Magic Missile", 1, "P"), ("Shield", 1, "O"),
+                                 ("Detect Magic [R]", 1, "O"), ("Misty Step", 2, "P")])
+        self.assertEqual(book["slots"][:3], [4, 2, 0])
+        self.assertEqual(book["spells"][0]["notes"], "1d10 Fire")
+
+    def test_spell_text_cache_is_the_apps_own(self):
+        import sheet as helper
+        sailsheet.sheet("read", self.path)
+        self.assertEqual(helper.CACHE_DIR, os.path.join(self.home, ".cache", "io.github.merzeria", "SailSheet"))
+
     def test_names_fall_back_to_plain_letters(self):
         real = sailsheet.sys.getfilesystemencoding
         sailsheet.sys.getfilesystemencoding = lambda: "ascii"

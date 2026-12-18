@@ -3,6 +3,7 @@ import QtQuick 2.0
 import io.thp.pyotherside 1.5
 import "../js/Characters.js" as Chars
 import "../js/Dice.js" as Dice
+import "../js/Resources.js" as Res
 
 // Everything the pages share: the characters and their saving, the d20
 // mode, and rolling. A singleton, so every page reaches the same one
@@ -84,6 +85,83 @@ Item {
                        : Chars.normalizeHp(c.hp, stats.maxHp !== null ? stats.maxHp : c.hp.max)
         change(id, { stats: stats, hp: hp })
         return true
+    }
+
+    // ---- Spells
+
+    // What each character's sheet says of spells, read once a run:
+    // {id: {pdf, book, loading, failed}}.
+    property var spellbooks: ({})
+    // Spell descriptions from the wiki by Chars.spellKey: the text,
+    // {missing: true}, or {loading: true}.
+    property var spellTexts: ({})
+
+    function withKey(object, key, value) {
+        var next = {}
+        for (var k in object) next[k] = object[k]
+        if (value === undefined) delete next[key]
+        else next[key] = value
+        return next
+    }
+
+    function loadSpellbook(c) {
+        if (!c || c.pdf === "") return
+        var entry = spellbooks[c.id]
+        if (entry && entry.pdf === c.pdf && (entry.book || entry.loading)) return
+        spellbooks = withKey(spellbooks, c.id, { pdf: c.pdf, book: null, loading: true, failed: false })
+        var id = c.id, pdf = c.pdf
+        py.call("sailsheet.spellbook", [pdf], function(result) {
+            var ok = !!result && result.ok === true
+            spellbooks = withKey(spellbooks, id, { pdf: pdf, book: ok ? Chars.normalizeSpellbook(result) : null,
+                                                   loading: false, failed: !ok })
+        })
+    }
+
+    function bookOf(c) {
+        var entry = c ? spellbooks[c.id] : null
+        return entry && entry.pdf === c.pdf ? entry.book : null
+    }
+
+    function loadSpellText(name, rules) {
+        var key = Chars.spellKey(name)
+        if (key === "" || spellTexts[key]) return
+        spellTexts = withKey(spellTexts, key, { loading: true })
+        py.call("sailsheet.spell_text", [String(name).replace(/\s*\[[^\]]*\]\s*$/, ""), rules], function(result) {
+            spellTexts = withKey(spellTexts, key, result && result.ok && result.spell
+                                 ? Chars.normalizeSpellText(result.spell) : { missing: true })
+        })
+    }
+
+    function slotsOf(c) {
+        var book = bookOf(c)
+        return c ? Res.spellSlots(c, book ? book.slots : null) : { slots: [], pact: null }
+    }
+
+    // Uses (count 1) or gives back (-1) a slot of a level, -1 for a pact
+    // slot. Whether there was one.
+    function useSlot(c, level, count) {
+        var book = bookOf(c)
+        var extras = Res.useSlot(c, book ? book.slots : null, level, count)
+        if (extras) change(c.id, { extras: extras })
+        return !!extras
+    }
+
+    // Prepares or unprepares a spell, keeping the list in
+    // extras.spellbook.prepared as the app does (begun from the sheet's).
+    function setPrepared(c, spells, name, on) {
+        var list = Chars.preparedNames(c, spells)
+        var key = String(name).toLowerCase()
+        var i = list.indexOf(key)
+        if (on && i < 0) list.push(key)
+        else if (!on && i >= 0) list.splice(i, 1)
+        else return
+        var extras = {}
+        for (var k in (c.extras || {})) extras[k] = c.extras[k]
+        var book = {}
+        for (var b in (extras.spellbook || {})) book[b] = extras.spellbook[b]
+        book.prepared = list
+        extras.spellbook = book
+        change(c.id, { extras: extras })
     }
 
     function remove(id) {

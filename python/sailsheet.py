@@ -320,10 +320,16 @@ def remove_files(character_json):
 
 # ---------------------------------------------------------------- sheets
 
+def cache_dir():
+    """Sailjail lets the app write ~/.cache/<organisation>/<app> only."""
+    return os.path.join(_home, ".cache", "io.github.merzeria", "SailSheet")
+
+
 def sheet(*args):
     """Runs one of the Omasheet app's sheet.py commands here, in this
     Python: its JSON answer, {ok: false, error} when it gave none."""
     import sheet as helper
+    helper.CACHE_DIR = cache_dir()
     text = io.StringIO()
     try:
         with contextlib.redirect_stdout(text):
@@ -363,3 +369,15 @@ def sheet_stats(path):
     """The numbers on a character's sheet again (after a level-up on the
     computer, say): {ok, stats} or {ok: false, error}."""
     return sheet("stats", path)
+
+
+def spellbook(path):
+    """The spells, casting and slot counts on a character's sheet:
+    {ok, spells, casting, slots} or {ok: false, error}."""
+    return sheet("spellbook", path)
+
+
+def spell_text(name, rules):
+    """A spell's description from the wiki (kept for a month in the
+    cache): {ok, spell: {kind, time, range, components, duration, text}}."""
+    return sheet("spell", str(name)[:80], "--rules", "2024" if rules == "2024" else "2014")

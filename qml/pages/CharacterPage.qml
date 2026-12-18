@@ -20,8 +20,16 @@ Page {
     property string critWeapon: ""
 
     property bool reading: false
+    property var slots: Store.slotsOf(c)
+    // Whether to offer spells: a spellcaster's numbers, slots, or spells
+    // on the sheet or from Omasheet.
+    property bool casts: !!c && ((!!stats && !!stats.spellDc) || slots.slots.length > 0 || !!slots.pact
+                                 || Chars.spellsOf(c, Store.bookOf(c), {}).length > 0)
 
-    Component.onCompleted: Store.coverId = characterId
+    Component.onCompleted: {
+        Store.coverId = characterId
+        Store.loadSpellbook(c)
+    }
 
     // The numbers off the sheet again, after it changed on the computer.
     function readSheet() {
@@ -29,7 +37,11 @@ Page {
         var id = c.id
         Store.py.call("sailsheet.sheet_stats", [c.pdf], function(result) {
             reading = false
-            if (result && result.ok && Store.takeStats(id, result.stats)) Store.notify(qsTr("Read the sheet again"), "")
+            if (result && result.ok && Store.takeStats(id, result.stats)) {
+                Store.spellbooks = Store.withKey(Store.spellbooks, id, undefined)
+                Store.loadSpellbook(Store.character(id))
+                Store.notify(qsTr("Read the sheet again"), "")
+            }
             else Store.notify(qsTr("Couldn't read the sheet"), "")
         })
     }
@@ -130,6 +142,11 @@ Page {
                 text: qsTr("Read sheet again")
                 visible: !!page.c && page.c.pdf !== ""
                 onClicked: page.readSheet()
+            }
+            MenuItem {
+                text: qsTr("Spells")
+                visible: page.casts
+                onClicked: pageStack.push(Qt.resolvedUrl("SpellsPage.qml"), { characterId: page.characterId })
             }
             MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
             MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
@@ -353,11 +370,11 @@ Page {
                 }
             }
 
-            // ---- Spellcasting
+            // ---- Spellcasting: the numbers, the slots left, and the spells page
 
             SectionHeader {
                 text: qsTr("Spellcasting")
-                visible: !!page.stats && !!page.stats.spellDc
+                visible: page.casts
             }
             Row {
                 width: parent.width
@@ -373,6 +390,24 @@ Page {
                     value: page.stats && page.stats.spellDc ? page.stats.spellDc : ""
                     caption: qsTr("Spell save DC")
                     rolls: false
+                }
+            }
+            ListItem {
+                width: column.width
+                contentHeight: Theme.itemSizeSmall
+                visible: page.casts
+                onClicked: pageStack.push(Qt.resolvedUrl("SpellsPage.qml"), { characterId: page.characterId })
+                Label {
+                    x: Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("Spells and slots")
+                }
+                Label {
+                    anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    text: page.slots.slots.map(function(s) { return s.left + "/" + s.max }).concat(
+                              page.slots.pact ? [qsTr("pact %1/%2").arg(page.slots.pact.left).arg(page.slots.pact.max)] : []).join("  ")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.highlightColor
                 }
             }
 

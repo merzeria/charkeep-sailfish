@@ -83,4 +83,10 @@ def sheet_pdf(path, values):
 
 
 WREN = {"CharacterName": "Wren Æsk", "ClassLevel": "Wizard 3", "XP": "900", "HPMax": "17",
-        "HPCurrent": "15", "HPTemp": "", "AC": "12", "STR": "8", "STRmod": "-1", "DEX": "14", "DEXmod": "+2"}
+        "HPCurrent": "15", "HPTemp": "", "AC": "12", "STR": "8", "STRmod": "-1", "DEX": "14", "DEXmod": "+2",
+        "spellName0": "=== CANTRIPS ===", "spellName1": "Fire Bolt", "spellSaveHit1": "+5", "spellNotes1": "1d10 Fire",
+        "spellCastingTime1": "1A", "spellRange1": "120 ft.",
+        "spellName2": "=== 1st LEVEL ===", "spellName3": "Magic Missile", "spellPrepared3": "P",
+        "spellName4": "Shield", "spellPrepared4": "O", "spellName5": "Detect Magic [R]", "spellPrepared5": "O",
+        "spellName6": "=== 2nd LEVEL ===", "spellName7": "Misty Step", "spellPrepared7": "P",
+        "SlotsTotal19": "4", "SlotsTotal20": "2"}

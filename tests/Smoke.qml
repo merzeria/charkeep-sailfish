@@ -110,6 +110,43 @@ Item {
         })
         after(function() { return !page().reading }, function() {
             check(page().c.hp.current === 10, "reading again keeps the tracked HP")
+            check(page().casts, "a wizard casts")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellsPage.qml"), { characterId: "wren-sk" })
+        })
+        after(function() { return page().entry && !page().entry.loading }, function() {
+            var p = page()
+            check(p.spells.length === 5, "five spells, got " + p.spells.length)
+            check(p.slots.slots.length === 2 && p.slots.slots[0].max === 4 && p.slots.slots[1].max === 2, "slots 4 and 2: " + JSON.stringify(p.slots))
+            check(p.prepares && p.prepared.indexOf("magic missile") >= 0 && p.prepared.indexOf("shield") < 0, "prepared from the sheet")
+            var shield = p.spells.filter(function(x) { return x.name === "Shield" })[0]
+            check(!p.ready(shield), "Shield not prepared")
+            Store.setPrepared(p.c, p.spells, "Shield", true)
+            check(p.ready(shield) && p.c.extras.spellbook.prepared.indexOf("shield") >= 0, "Shield prepared")
+            p.onlyPrepared = true
+            var shown = 0
+            var groups = p.groups()
+            for (var i = 0; i < groups.length; i++) shown += groups[i].spells.length
+            check(shown === 4, "only prepared hides Detect Magic: " + shown)
+            check(Store.useSlot(p.c, 1, 1) && p.slots.slots[0].used === 1, "slot used")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellPage.qml"), { characterId: "wren-sk", spellName: "Magic Missile" })
+            var sp = page()
+            var ways = sp.ways()
+            check(ways.length === 2 && ways[0].slot === 1 && ways[0].left === 3, "cast at 1 or 2: " + JSON.stringify(ways))
+            sp.cast(ways[0])
+            check(Store.slotsOf(sp.c).slots[0].used === 2, "casting used a slot")
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellPage.qml"), { characterId: "wren-sk", spellName: "Detect Magic [R]" })
+            check(page().ways().some(function(w) { return w.slot === 0 }), "ritual offered")
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellPage.qml"), { characterId: "wren-sk", spellName: "Fire Bolt" })
+            check(page().dice === "1d10" && page().ways().length === 0, "cantrip rolls its damage: " + page().dice)
+        })
+        after(function() { return !page().info.loading }, function() {
+            check(page().info.missing, "no description offline")
+            MockState.stack.pop()
+            MockState.stack.pop()
+            page().rest(true)
+            check(Store.slotsOf(page().c).slots[0].used === 0, "long rest gives slots back")
             Store.remove("wren-sk")
             MockState.stack.pop()
         })

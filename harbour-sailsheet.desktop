@@ -9,4 +9,4 @@ X-Nemo-Application-Type=silica-qt5
 [X-Sailjail]
 OrganizationName=io.github.merzeria
 ApplicationName=SailSheet
-Permissions=Documents;Downloads
+Permissions=Documents;Downloads;Internet
