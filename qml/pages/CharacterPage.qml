@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
+import "../js/LevelUp.js" as LevelUp
 import "../js/Dice.js" as Dice
 import "../components"
 
@@ -32,6 +33,18 @@ Page {
     }
 
     // The numbers off the sheet again, after it changed on the computer.
+
+    // "300" or "+300" adds, "-100" takes away, "=2700" sets.
+    function addXp() {
+        var parsed = Chars.applyXpInput(xpField.text, c.xp)
+        if (!parsed.ok) return
+        var before = Chars.levelOf(c)
+        Store.change(c.id, { xp: parsed.xp })
+        xpField.text = ""
+        xpField.focus = false
+        var after = Chars.levelForXp(parsed.xp)
+        Store.notify(qsTr("%1 XP").arg(parsed.xp), after > before ? qsTr("Level %1 reached: level up when you're ready.").arg(after) : "")
+    }
     function readSheet() {
         reading = true
         var id = c.id
@@ -235,6 +248,11 @@ Page {
                 visible: page.casts
                 onClicked: pageStack.push(Qt.resolvedUrl("SpellsPage.qml"), { characterId: page.characterId })
             }
+            MenuItem {
+                text: page.c ? qsTr("Level up to %1").arg(LevelUp.target(page.c)) : ""
+                visible: !!page.c && LevelUp.target(page.c) > 0
+                onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
+            }
             MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
             MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
             MenuItem { text: qsTr("Dice"); onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml")) }
@@ -249,6 +267,28 @@ Page {
                 title: page.c ? page.c.name : ""
                 description: page.c ? Res.classText(page.c) + " · " + qsTr("Level %1").arg(Chars.levelOf(page.c))
                                       + (page.c.rules ? " · " + page.c.rules : "") : ""
+            }
+
+            // ---- Experience, and a level waiting
+
+            TextField {
+                id: xpField
+                width: parent.width
+                visible: !!page.c && !page.c.milestone
+                inputMethodHints: Qt.ImhFormattedNumbersOnly | Qt.ImhNoPredictiveText
+                label: page.c && !page.c.milestone
+                       ? (Chars.nextThreshold(Chars.levelOf(page.c)) > 0
+                          ? qsTr("%1 XP · level %2 at %3").arg(page.c.xp).arg(Chars.levelOf(page.c) + 1).arg(Chars.nextThreshold(Chars.levelOf(page.c)))
+                          : qsTr("%1 XP").arg(page.c.xp)) : ""
+                placeholderText: label + "  ·  " + qsTr("add XP")
+                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                EnterKey.onClicked: page.addXp()
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: !!page.c && LevelUp.due(page.c)
+                text: page.c ? qsTr("Level up to %1").arg(LevelUp.target(page.c)) : ""
+                onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
             }
 
             // ---- Hit points

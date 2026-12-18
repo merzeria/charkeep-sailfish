@@ -9,6 +9,7 @@ else newer stops the copy, so it is fixed in the plugin rather than here.
 
   bin/sync [plugin folder] [omasheet app folder]
 """
+import json
 import os
 import re
 import sys
@@ -82,7 +83,51 @@ def main():
     with open(os.path.join(HERE, "python", "sheet.py"), "w", encoding="utf-8") as f:
         f.write(sheet)
     print("copied sheet.py from " + app)
+    with open(os.path.join(app, "src", "rules.json"), encoding="utf-8") as f:
+        rules = json.load(f)
+    with open(os.path.join(HERE, "qml", "js", "LevelRules.js"), "w", encoding="utf-8") as f:
+        f.write(level_rules(rules))
+    print("made LevelRules.js from rules.json")
     return 0
+
+
+def level_rules(rules):
+    """What a level-up needs from the app's rules.json: classes (hit die,
+    weapons, what multiclassing asks), weapons with a mastery, masteries,
+    and feats that add hit points each level."""
+    classes = {}
+    for key, c in sorted(rules["classes"].items()):
+        mc = c.get("multiclass") or {}
+        classes[key] = {
+            "title": c.get("name") or key.capitalize(),
+            "rules": c.get("rules") or "both",
+            "hitDie": c.get("hitDie", 8),
+            "weapons": c.get("weapons", []),
+            "mcWeapons": mc.get("weapons", []),
+            "requires": mc.get("requires", {}),
+            "oneSkill": "one skill" in (mc.get("other") or []),
+            "skills": c.get("skills", []),
+        }
+    weapons = [{"name": w["name"], "category": w.get("category", ""), "mastery": w["mastery"],
+                "rules": w.get("rules", "both"), "properties": w.get("properties", [])}
+               for w in rules["weapons"] if w.get("mastery")]
+    feat_hp = {}
+    for f in rules.get("feats", []):
+        if f.get("hpPerLevel"):
+            feat_hp[f["name"].lower()] = f["hpPerLevel"]
+    def js(value):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+    return "\n".join([
+        ".pragma library",
+        "",
+        "// Made by bin/sync from the Omasheet app's rules.json: don't edit by hand.",
+        "",
+        "var CLASSES = " + js(classes),
+        "var WEAPONS = " + js(weapons),
+        "var MASTERIES = " + js(rules.get("masteries", {})),
+        "var SKILLS = " + js(rules["skills"]),
+        "var FEAT_HP = " + js(feat_hp),
+        ""])
 
 
 if __name__ == "__main__":

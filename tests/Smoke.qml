@@ -4,6 +4,7 @@ import "qml/components"
 import "qml/js/Resources.js" as Res
 import "qml/js/Characters.js" as Chars
 import "qml/js/Equipment.js" as Eq
+import "qml/js/LevelUp.js" as LevelUp
 
 // Drives the real app on the stand-in Silica: import a shared character,
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
@@ -213,8 +214,67 @@ Item {
             MockState.stack.pop()
             page().rest(true)
             check(Store.slotsOf(page().c).slots[0].used === 0, "long rest gives slots back")
+            // A level-up: XP past level 4, then the wizard, offline (the
+            // wiki's lists can't be had, so hit points and the review).
+            check(LevelUp.target(page().c) === 0, "no level due at 900 XP")
+            Store.change("wren-sk", { xp: 2700 })
+            check(LevelUp.due(page().c) && LevelUp.target(page().c) === 4, "level 4 due at 2700 XP")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/LevelUpPage.qml"), { characterId: "wren-sk" })
+        })
+        after(function() { return page().busy === "" && page().lv && page().lv.plan }, function() {
+            var p = page()
+            check(p.lv.className === "Wizard" && p.lv.classFrom === 3 && p.lv.classTo === 4, "levels the wizard: " + JSON.stringify(p.lv))
+            check(p.lv.steps.join() === "class,hp,review", "steps offline: " + p.lv.steps)
+            check(p.lv.plan.hitDie === 6, "wizard's hit die")
+            p.next()
+            check(p.step === "hp" && !p.canGoOn, "hit points wanted")
+            p.rollHp()
+            check(p.lv.choices.hp.how === "roll" && p.lv.choices.hp.gain >= 1, "rolled: " + JSON.stringify(p.lv.choices.hp))
+            p.lv = LevelUp.chooseHp(p.lv, "average")
+            check(p.lv.choices.hp.how === "roll", "a roll stands")
+            hpGain = p.lv.choices.hp.gain
+            p.next()
+            check(p.step === "review" && p.last, "review last")
+            p.next()
+            check(p.busy === "write", "writing")
+        })
+        after(function() { return page().done && page().busy === "" }, function() {
+            var w = Store.character("wren-sk")
+            check(w.sheetLevel === 4, "sheet level 4: " + w.sheetLevel)
+            check(w.hp.max === 17 + hpGain && w.hp.current === 17 + hpGain, "hit points gained: " + JSON.stringify(w.hp) + " +" + hpGain)
+            check(w.stats.maxHp === 17 + hpGain, "the sheet says so too: " + w.stats.maxHp)
+            check(LevelUp.target(w) === 0, "nothing more due")
+            MockState.stack.pop()
             Store.remove("wren-sk")
             MockState.stack.pop()
+
+            // The rules on their own, on made-up characters.
+            var fighter = { id: "x", name: "X", className: "Fighter", xp: 0, milestone: true, level: 3, sheetLevel: 3,
+                            rules: "2024", pdf: "", stats: { abilities: { str: { score: 16 }, dex: { score: 12 }, int: { score: 9 } },
+                            saves: {}, skills: { athletics: { value: 5, prof: 1 } }, weapons: [] },
+                            hp: { max: 28, current: 20, temp: 0 }, feats: [], spells: [], build: null, extras: null, equipment: null }
+            check(LevelUp.target(fighter) === 4, "milestone levels when asked")
+            var opts = LevelUp.classOptions(fighter)
+            var wizard = opts.filter(function(o) { return o.key === "wizard" })[0]
+            check(opts[0].own && opts[0].name === "Fighter" && wizard && wizard.missing.join() === "int", "multiclass needs: " + JSON.stringify(wizard))
+            var lv = LevelUp.withPlan(LevelUp.start(fighter), fighter,
+                                      { hitDie: 10, reminders: [{ kind: "asi", level: 4 }], subclassLevel: 3, levels: [] })
+            check(lv.steps.join() === "class,hp,asi,subclass,mastery,review", "fighter 4 steps: " + lv.steps)
+            check(lv.plan.hpAverage === 6, "average without a sheet: " + lv.plan.hpAverage)
+            check(LevelUp.masteryCount(lv, fighter) === 4, "four masteries to choose")
+            lv = LevelUp.toggleMastery(lv, fighter, "Rapier")
+            lv = LevelUp.changeAbility(LevelUp.changeAbility(LevelUp.changeAbility(lv, "str", 1), "str", 1), "dex", 1)
+            check(lv.choices.asi.str === 2 && !lv.choices.asi.dex && LevelUp.pointsLeft(lv) === 0, "two points")
+            lv = LevelUp.levelClass(lv, fighter, "Rogue")
+            lv = LevelUp.withPlan(lv, fighter, { hitDie: 8, reminders: [], subclassLevel: 3, levels: [] })
+            check(lv.classFrom === 0 && lv.steps.join() === "class,skill,hp,mastery,review", "new rogue: " + lv.steps)
+            check(LevelUp.skillOptions(lv, fighter).filter(function(o) { return o.has }).length === 1, "athletics already")
+            lv = LevelUp.setChoice(LevelUp.chooseHp(lv, "average"), "skill", "stealth")
+            var o = LevelUp.finish(JSON.parse(JSON.stringify(fighter)), lv, false)
+            check(o.sheetLevel === 4 && o.level === 4 && o.build.classes.length === 2 && o.build.classes[1].name === "Rogue"
+                  && o.build.classes[1].level === 1 && o.build.classes[0].level === 3, "classes after: " + JSON.stringify(o.build))
+            check(o.hp.max === 28 + 5 && o.extras.profs[0].name === "stealth", "hit points and the skill: " + JSON.stringify(o))
+            check(LevelUp.levelupArgs(lv, fighter).join(" ").indexOf("--class-text Fighter 3 / Rogue 1") >= 0, "class box for the sheet")
         })
         after(function() { return true }, function() {
             Store.py.call("sailsheet.read_store", [], function(text) {
@@ -248,6 +308,7 @@ Item {
         })
     }
     property bool done: false
+    property int hpGain: 0
 
     Timer {
         interval: 50; repeat: true; running: true

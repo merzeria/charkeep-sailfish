@@ -45,23 +45,40 @@ Item {
 
     function load(then) {
         py.call("sailsheet.read_store", [], function(text) {
-            var data
-            try { data = JSON.parse(String(text || "")) } catch (e) { data = null }
-            if (!data || typeof data !== "object" || !Array.isArray(data.characters)) data = { version: 1, characters: [] }
-            raw = data
-            var list = Chars.parseStore(text, folder)
-            // What the app keeps whole is used whole, however big.
-            for (var i = 0; i < list.length; i++) {
-                var r = rawOf(list[i].id)
-                if (!r) continue
-                var keys = ["build", "equipment", "extras"]
-                for (var k = 0; k < keys.length; k++)
-                    if (r[keys[k]] && typeof r[keys[k]] === "object" && !Array.isArray(r[keys[k]])) list[i][keys[k]] = r[keys[k]]
-            }
-            characters = list
+            adopt(text)
             ready = true
             if (then) then()
         })
+    }
+
+    // The list from the file's text: raw as it is, characters as checked.
+    function adopt(text) {
+        var data
+        try { data = JSON.parse(String(text || "")) } catch (e) { data = null }
+        if (!data || typeof data !== "object" || !Array.isArray(data.characters)) data = { version: 1, characters: [] }
+        raw = data
+        var list = Chars.parseStore(text, folder)
+        // What the app keeps whole is used whole, however big.
+        for (var i = 0; i < list.length; i++) {
+            var r = rawOf(list[i].id)
+            if (!r) continue
+            var keys = ["build", "equipment", "extras"]
+            for (var k = 0; k < keys.length; k++)
+                if (r[keys[k]] && typeof r[keys[k]] === "object" && !Array.isArray(r[keys[k]])) list[i][keys[k]] = r[keys[k]]
+        }
+        characters = list
+    }
+
+    // Changes the file's copy of a character with edit(o), then saves and
+    // shows it: for changes beyond what change() takes, like a level-up.
+    function editRaw(id, edit) {
+        var r = rawOf(id)
+        if (!r) return false
+        edit(r)
+        adopt(JSON.stringify(raw))
+        coverId = id
+        save()
+        return true
     }
 
     function rawOf(id) {
