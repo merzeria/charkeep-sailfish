@@ -29,6 +29,7 @@ def shared(c, with_files=True):
         files["sheet"] = {"name": "x.pdf", "data": base64.b64encode(b"%PDF-1.4\n% made up\n").decode()}
         files["portrait"] = {"ext": "png", "data": base64.b64encode(png((200, 80, 40))).decode()}
         files["token"] = {"ext": "png", "data": base64.b64encode(png((40, 80, 200))).decode()}
+        files["full"] = {"ext": "png", "data": base64.b64encode(png((40, 160, 60))).decode()}
     return {"omasheet": "character", "version": 1, "character": c, "files": files}
 
 

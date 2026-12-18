@@ -35,6 +35,16 @@ Page {
     // The numbers off the sheet again, after it changed on the computer.
 
     // "300" or "+300" adds, "-100" takes away, "=2700" sets.
+
+    property var pictures: c ? Chars.picturesOf(c, Store.folder) : ({ token: "", full: "", portrait: "" })
+    property string portraitSource: pictures.portrait || pictures.full
+
+    function showPictures() {
+        var list = []
+        if (pictures.portrait) list.push({ title: qsTr("Portrait"), source: pictures.portrait })
+        if (pictures.full) list.push({ title: qsTr("Full picture"), source: pictures.full })
+        if (list.length) pageStack.push(Qt.resolvedUrl("PicturePage.qml"), { name: c.name, pictures: list })
+    }
     function addXp() {
         var parsed = Chars.applyXpInput(xpField.text, c.xp)
         if (!parsed.ok) return
@@ -243,6 +253,11 @@ Page {
                 onClicked: Qt.openUrlExternally("file://" + page.c.pdf.split("/").map(encodeURIComponent).join("/"))
             }
             MenuItem {
+                text: qsTr("Pictures")
+                visible: page.portraitSource !== ""
+                onClicked: page.showPictures()
+            }
+            MenuItem {
                 text: qsTr("Read sheet again")
                 visible: !!page.c && page.c.pdf !== ""
                 onClicked: page.readSheet()
@@ -271,6 +286,27 @@ Page {
                 title: page.c ? page.c.name : ""
                 description: page.c ? Res.classText(page.c) + " · " + qsTr("Level %1").arg(Chars.levelOf(page.c))
                                       + (page.c.rules ? " · " + page.c.rules : "") : ""
+            }
+
+            // ---- The portrait (or the full picture), from Omasheet: tap
+            // for both, full screen.
+
+            BackgroundItem {
+                id: portraitItem
+                width: parent.width
+                height: visible ? Math.min(parent.width * 0.75, Theme.itemSizeExtraLarge * 3) : 0
+                visible: page.portraitSource !== ""
+                onClicked: page.showPictures()
+                Image {
+                    id: portraitImage
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.horizontalPageMargin
+                    anchors.rightMargin: Theme.horizontalPageMargin
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.height: height
+                    source: page.portraitSource
+                    asynchronous: true
+                }
             }
 
             // ---- Experience, and a level waiting

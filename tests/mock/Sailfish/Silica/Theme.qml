@@ -10,6 +10,6 @@ QtObject {
     property int paddingSmall: 6; property int paddingMedium: 12; property int paddingLarge: 24
     property int horizontalPageMargin: 24
     property int itemSizeExtraSmall: 70; property int itemSizeSmall: 80; property int itemSizeMedium: 100
-    property int itemSizeLarge: 110; property int iconSizeLarge: 96
+    property int itemSizeLarge: 110; property int itemSizeExtraLarge: 130; property int iconSizeLarge: 96
     function rgba(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
 }

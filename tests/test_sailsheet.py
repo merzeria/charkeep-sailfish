@@ -97,13 +97,13 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(c["pdf"], "Ysolde Marr.pdf")
         self.assertEqual(chars[1]["pdf"], "Ysolde Marr 2.pdf")
         self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), c["pdf"])))
-        for kind in ("portrait", "token"):
+        for kind in ("portrait", "token", "full"):
             stored = c["build"]["picture"][kind]
             self.assertRegex(stored, r"^pictures/ysolde-marr-%s-\d+\.png$" % kind)
             self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), stored)))
         self.assertIn("app", c["extras"])
         # Removing takes its pictures, never the sheet.
-        self.assertEqual(sailsheet.remove_files(json.dumps(c)), 2)
+        self.assertEqual(sailsheet.remove_files(json.dumps(c)), 3)
         self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), c["pdf"])))
 
     def test_import_without_files(self):

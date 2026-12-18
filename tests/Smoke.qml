@@ -123,6 +123,14 @@ Item {
             check(Store.lastRoll.total === 3 && !p.masteryWeapon, "graze deals the modifier")
 
             // Conditions and exhaustion.
+            // The pictures that came in the shared file: the portrait on the
+            // page, both full screen.
+            var cp = page()
+            check(/\/pictures\/ysolde-marr-portrait-\d+\.png$/.test(cp.portraitSource), "portrait shown: " + cp.portraitSource)
+            check(/full-\d+\.png$/.test(cp.pictures.full), "full picture kept: " + cp.pictures.full)
+            cp.showPictures()
+            check(page().pictures.length === 2 && page().pictures[1].title === "Full picture", "both full screen")
+            MockState.stack.pop()
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ConditionsPage.qml"), { characterId: "ysolde-marr" })
             var cp = page()
             cp.set(Res.toggleCondition(cp.c, "Poisoned"))
