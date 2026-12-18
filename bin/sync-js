@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Copies the bar plugin's rules (Characters.js, Dice.js, Resources.js) into
+qml/js/, so SailSheet and the plugin roll, rest and count the same way.
+
+Sailfish OS apps run on Qt 5.6, whose JavaScript is ES5. The plugin keeps to
+ES5 apart from Object.assign, which is swapped for a helper here; anything
+else newer stops the copy, so it is fixed in the plugin rather than here.
+
+  bin/sync-js [plugin folder]
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT = os.path.expanduser("~/.config/omarchy/plugins/io.github.merzeria.omasheet")
+FILES = ["Characters.js", "Dice.js", "Resources.js"]
+
+# Newer syntax and built-ins Qt 5.6 doesn't have. Comments are left out
+# before looking.
+NEWER = [
+    (r"=>", "arrow function"),
+    (r"\b(let|const|class)\s", "let/const/class"),
+    (r"`", "template string"),
+    (r"\.\.\.", "spread"),
+    (r"\.(find|findIndex|includes|startsWith|endsWith|padStart|padEnd|repeat|fill|flat|flatMap)\(", "ES6 method"),
+    (r"\b(Object\.(values|entries|fromEntries)|Array\.from|Array\.of|Number\.(isInteger|isFinite|isNaN)|Math\.(trunc|sign|log10|log2))\b", "ES6 built-in"),
+    (r"\b(Map|Set|WeakMap|Symbol|Promise)\b", "ES6 type"),
+]
+
+ASSIGN = """
+// Object.assign, which Qt 5.6's JavaScript doesn't have (added by bin/sync-js).
+function assign_(target) {
+  for (var i = 1; i < arguments.length; i++) {
+    var source = arguments[i]
+    if (source === null || source === undefined) continue
+    for (var key in source) if (Object.prototype.hasOwnProperty.call(source, key)) target[key] = source[key]
+  }
+  return target
+}
+"""
+
+
+def code_only(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    text = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
+    text = re.sub(r"(?m)//.*$", "", text)
+    return text
+
+
+def main():
+    source = sys.argv[1] if len(sys.argv) > 1 else DEFAULT
+    problems = []
+    out = {}
+    for name in FILES:
+        with open(os.path.join(source, name), encoding="utf-8") as f:
+            text = f.read()
+        if not text.startswith(".pragma library"):
+            problems.append("%s: no .pragma library" % name)
+        uses_assign = "Object.assign(" in text
+        text = text.replace("Object.assign(", "assign_(")
+        code = code_only(text)
+        for n, line in enumerate(code.splitlines(), 1):
+            for pattern, what in NEWER:
+                if re.search(pattern, line):
+                    problems.append("%s:%d: %s: %s" % (name, n, what, line.strip()[:100]))
+        if uses_assign:
+            text = text.rstrip("\n") + "\n" + ASSIGN
+        out[name] = text
+    if problems:
+        print("Not ES5, fix in the plugin first:\n  " + "\n  ".join(problems), file=sys.stderr)
+        return 1
+    for name, text in out.items():
+        with open(os.path.join(HERE, "qml", "js", name), "w", encoding="utf-8") as f:
+            f.write(text)
+    print("copied " + ", ".join(FILES) + " from " + source)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

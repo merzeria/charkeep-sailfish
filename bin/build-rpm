@@ -1,0 +1,24 @@
+#!/bin/sh
+# Builds RPMS/harbour-sailsheet-<version>-1.noarch.rpm in a Fedora container
+# (podman, or docker). The package has no compiled code, so the Sailfish SDK
+# isn't needed.
+set -eu
+cd "$(dirname "$0")/.."
+version=$(git describe --tags --match 'v*' 2>/dev/null | sed 's/^v//; s/-/./g' || true)
+[ -n "$version" ] || version=0.1.0
+engine=$(command -v podman || command -v docker)
+name=harbour-sailsheet-$version
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/$name" RPMS
+cp -r qml python icons harbour-sailsheet.desktop "$work/$name/"
+find "$work/$name" -name __pycache__ -prune -exec rm -rf {} +
+tar -C "$work" -czf "$work/$name.tar.gz" "$name"
+cp rpm/harbour-sailsheet.spec "$work/"
+"$engine" run --rm -v "$work:/work:Z" registry.fedoraproject.org/fedora:latest sh -c "
+  dnf -y -q install rpm-build >/dev/null &&
+  mkdir -p /root/rpmbuild/SOURCES && cp /work/$name.tar.gz /root/rpmbuild/SOURCES/ &&
+  rpmbuild -bb --define 'version $version' /work/harbour-sailsheet.spec >/work/build.log 2>&1 || { cat /work/build.log; exit 1; }
+  cp /root/rpmbuild/RPMS/noarch/*.rpm /work/"
+cp "$work"/*.rpm RPMS/
+ls -1 "$PWD"/RPMS/$name-*.rpm

@@ -1,0 +1,26 @@
+#!/bin/sh
+# Runs tests/Smoke.qml: the real QML and Python on stand-in Silica, in a Qt 5
+# container (Debian's Python 3.11, Qt 5.15), offscreen.
+set -eu
+cd "$(dirname "$0")/.."
+engine=$(command -v podman || command -v docker)
+image=localhost/sailsheet-qml-test
+"$engine" image exists "$image" 2>/dev/null || "$engine" build -q -t "$image" -f tests/Containerfile tests >/dev/null
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -r qml python "$work/"
+cp tests/Smoke.qml "$work/"
+# EnterKey is an attached property in Silica; the stand-in has a signal.
+find "$work/qml" -name '*.qml' -exec sed -i -e '/EnterKey\.iconSource/d' -e 's/EnterKey\.onClicked:/onEnterClicked:/' {} +
+mkdir -p "$work/home/Downloads"
+python3 tests/make_shared.py "$work/home/Downloads" >/dev/null
+out=$("$engine" run --rm -v "$work:/w:Z" -v "$PWD/tests/mock:/mock:ro,Z" -e HOME=/w/home \
+      -e QT_QPA_PLATFORM=offscreen -e QT_QUICK_BACKEND=software -e QML2_IMPORT_PATH=/mock -w /w "$image" \
+      timeout 60 qmlscene Smoke.qml 2>&1) || status=$?
+echo "$out" | grep -v 'QStandardPaths\|propagateSizeHints\|image provider\|Implicitly defined onFoo' || true
+if [ "${status:-0}" -ne 0 ] || ! echo "$out" | grep -q 'SMOKE OK' \
+   || echo "$out" | grep -qE 'Error|ReferenceError|TypeError|Unable to assign|is not a type|Cannot (read|assign|call)|not defined|Binding loop'; then
+  echo "QML smoke test FAILED" >&2
+  exit 1
+fi
+echo "QML smoke test passed"

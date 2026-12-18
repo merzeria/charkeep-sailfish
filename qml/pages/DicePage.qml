@@ -1,0 +1,164 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import "../js/Dice.js" as Dice
+import "../components"
+
+// The dice tray: tap dice into a pool (hold to take one out), set a
+// modifier, roll. Or type any notation, like 4d6kh3 or 2d8+1d6+3.
+Page {
+    id: page
+    property var pool: Dice.emptyPool()
+    property int modifier: 0
+    property string notation: Dice.poolNotation(pool, modifier, Store.rollMode)
+
+    function rollPool() {
+        var mode = Store.rollMode
+        Store.rollMode = "normal"
+        Store.roll("", Dice.poolNotation(pool, modifier, mode))
+    }
+
+    SilicaListView {
+        id: list
+        anchors.fill: parent
+        model: Store.history
+
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Clear history")
+                onClicked: Store.history = []
+            }
+        }
+
+        header: Column {
+            width: list.width
+
+            PageHeader { title: qsTr("Dice") }
+
+            Grid {
+                id: dice
+                columns: 4
+                width: parent.width
+                Repeater {
+                    model: Dice.DIE_SIDES
+                    BackgroundItem {
+                        width: dice.width / 4
+                        height: Theme.itemSizeLarge
+                        property int count: page.pool[modelData] || 0
+                        highlighted: down || count > 0
+                        onClicked: page.pool = Dice.addDie(page.pool, modelData, 1)
+                        onPressAndHold: page.pool = Dice.addDie(page.pool, modelData, -1)
+                        Column {
+                            anchors.centerIn: parent
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: "d" + modelData
+                                font.pixelSize: Theme.fontSizeLarge
+                                color: parent.parent.count > 0 ? Theme.highlightColor : Theme.primaryColor
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: parent.parent.count > 0 ? "× " + parent.parent.count : " "
+                                font.pixelSize: Theme.fontSizeExtraSmall
+                                color: Theme.secondaryHighlightColor
+                            }
+                        }
+                    }
+                }
+                BackgroundItem {
+                    width: dice.width / 4
+                    height: Theme.itemSizeLarge
+                    enabled: !Dice.poolIsEmpty(page.pool) || page.modifier !== 0
+                    onClicked: {
+                        page.pool = Dice.emptyPool()
+                        page.modifier = 0
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Clear")
+                        color: parent.enabled ? Theme.primaryColor : Theme.secondaryColor
+                    }
+                }
+            }
+
+            Item {
+                width: parent.width
+                height: Theme.itemSizeMedium
+                IconButton {
+                    id: minus
+                    anchors { left: parent.left; leftMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    icon.source: "image://theme/icon-m-remove"
+                    onClicked: page.modifier = Math.max(-99, page.modifier - 1)
+                }
+                Label {
+                    anchors.centerIn: parent
+                    text: qsTr("Modifier %1").arg(Store.signed(page.modifier))
+                }
+                IconButton {
+                    anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                    icon.source: "image://theme/icon-m-add"
+                    onClicked: page.modifier = Math.min(99, page.modifier + 1)
+                }
+            }
+
+            ModeRow { width: parent.width }
+
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Roll %1").arg(page.notation)
+                onClicked: page.rollPool()
+            }
+
+            TextField {
+                id: typed
+                width: parent.width
+                placeholderText: qsTr("Or type dice, like 4d6kh3")
+                label: qsTr("Dice to roll")
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                EnterKey.onClicked: {
+                    if (text.trim() !== "" && Store.roll("", text.trim())) {
+                        text = ""
+                        focus = false
+                    }
+                }
+            }
+
+            SectionHeader {
+                text: qsTr("Rolled")
+                visible: Store.history.length > 0
+            }
+        }
+
+        delegate: ListItem {
+            contentHeight: Theme.itemSizeMedium
+            onClicked: Store.roll(modelData.label, modelData.notation)
+            Label {
+                id: total
+                x: Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.itemSizeMedium
+                text: modelData.total
+                font.pixelSize: Theme.fontSizeLarge
+                color: modelData.outcome === "crit" ? Theme.highlightColor
+                     : modelData.outcome === "fumble" ? Theme.errorColor : Theme.primaryColor
+            }
+            Column {
+                anchors { left: total.right; right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                Label {
+                    width: parent.width
+                    text: modelData.label
+                    truncationMode: TruncationMode.Fade
+                }
+                Label {
+                    width: parent.width
+                    text: modelData.notation + ": " + modelData.detail
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryColor
+                    truncationMode: TruncationMode.Fade
+                }
+            }
+        }
+
+        VerticalScrollDecorator {}
+    }
+}
