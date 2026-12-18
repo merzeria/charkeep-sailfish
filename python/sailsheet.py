@@ -457,3 +457,32 @@ def write_encounter(text):
 def monsters(rules):
     """Open5e's creatures for the rules (cached by sheet.py)."""
     return sheet("monsters", "2024" if rules == "2024" else "2014")
+
+
+# ---------------------------------------------------------------- the session log
+
+def log_path():
+    return os.path.join(folder(), "session-log.json")
+
+
+def read_log():
+    """The session log as the Omasheet app keeps it, beside the list: its
+    text, or "" when there is none."""
+    try:
+        if os.path.getsize(log_path()) > 8 * 1024 * 1024:
+            return ""
+        with open(log_path(), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def write_log(text):
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return False
+    if not isinstance(data, dict) or not isinstance(data.get("entries"), list):
+        return False
+    write_whole(log_path(), json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    return True

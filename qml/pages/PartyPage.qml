@@ -48,6 +48,8 @@ Page {
         var s = Fight.summary(Store.fight, Store.characters)
         var rounds = Store.fight.round
         set(Fight.end(Store.fight))
+        if (s.total > 0 && rounds > 0)
+            Store.logEntry({ kind: "fight", monsters: s.names, rounds: rounds, defeated: s.defeated, total: s.total })
         if (s.total > 0)
             Store.notify(qsTr("The fight is over"), qsTr("%1 rounds · %2 of %3 defeated · %4").arg(rounds).arg(s.defeated).arg(s.total).arg(s.names))
     }

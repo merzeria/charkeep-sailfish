@@ -37,9 +37,13 @@ Page {
     }
 
     function cast(way) {
-        if (way.slot === 0) Store.notify(qsTr("%1, as a ritual").arg(plainName), qsTr("No slot used; it takes 10 minutes longer."))
-        else if (Store.useSlot(c, way.slot, 1))
+        if (way.slot === 0) {
+            Store.notify(qsTr("%1, as a ritual").arg(plainName), qsTr("No slot used; it takes 10 minutes longer."))
+            Store.logEntry({ kind: "cast", id: c.id, name: c.name, spell: plainName, slot: 0 })
+        } else if (Store.useSlot(c, way.slot, 1)) {
             Store.notify(qsTr("Cast %1").arg(plainName), way.slot < 0 ? qsTr("Used a pact slot") : qsTr("Used a level %1 slot").arg(way.slot))
+            Store.logEntry({ kind: "cast", id: c.id, name: c.name, spell: plainName, slot: way.slot })
+        }
     }
 
     // A roll in the sheet's notes or the description: "2d6 Fire", "1d10".

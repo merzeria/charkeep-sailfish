@@ -32,3 +32,4 @@ PushUpMenu 1.0 PushUpMenu.qml
 RemorsePopup 1.0 RemorsePopup.qml
 Dialog 1.0 Dialog.qml
 DialogHeader 1.0 DialogHeader.qml
+singleton Clipboard 1.0 Clipboard.qml

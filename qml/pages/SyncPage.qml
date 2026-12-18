@@ -26,7 +26,7 @@ Page {
             if (result.ok) {
                 Store.spellbooks = ({})
                 Store.traits = ({})
-                Store.load()
+                Store.load(null, true)
                 code.text = ""
             }
         })

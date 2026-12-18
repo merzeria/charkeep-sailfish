@@ -6,6 +6,7 @@ import "qml/js/Characters.js" as Chars
 import "qml/js/Equipment.js" as Eq
 import "qml/js/LevelUp.js" as LevelUp
 import "qml/js/Encounter.js" as Fight
+import "qml/js/SessionLog.js" as Log
 
 // Drives the real app on the stand-in Silica: import a shared character,
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
@@ -331,6 +332,48 @@ Item {
         })
         after(function() { return fightSaved }, function() {
             MockState.stack.pop()
+            // Everything above went into the session log as it happened.
+            var kinds = Store.sessionLog.entries.map(function(e) { return e.kind })
+            var says = Store.sessionLog.entries.map(Log.say)
+            for (var k = 0; k < ["damage", "heal", "rest", "cast", "level", "xp", "fight", "condition"].length; k++) {
+                var want = ["damage", "heal", "rest", "cast", "level", "xp", "fight", "condition"][k]
+                check(kinds.indexOf(want) >= 0, "logged a " + want + ": " + kinds.join())
+            }
+            check(says.some(function(t) { return /^Wren Æsk reached level 4$/.test(t) }), "level-up in words: " + says.join(" | "))
+            check(says.some(function(t) { return /^A fight with Goblin ×2 ended after 2 rounds: 1 of 2 defeated$/.test(t) }), "the fight in words")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SessionLogPage.qml"))
+            var lp = page()
+            check(lp.session && lp.session.number === 1 && lp.session.entries.length === Store.sessionLog.entries.length, "one session so far")
+            check(lp.addNote({ text: "Met the ferryman", focus: true }), "a note")
+            check(Store.sessionLog.entries[Store.sessionLog.entries.length - 1].text === "Met the ferryman", "note kept")
+            Store.setLog(Log.startSession(Store.sessionLog))
+            check(lp.sessions.length === 2 && lp.session.entries.length === 0, "a new session: " + lp.sessions.length)
+            Store.setLog(Log.setTitle(Store.sessionLog, lp.session.start, "The smugglers' cove"))
+            check(lp.session.title === "The smugglers' cove", "named")
+            MockState.stack.pop()
+            // A sync takes changes in without logging them.
+            var count = Store.sessionLog.entries.length
+            Store.change("ysolde-marr", { hp: { max: Store.character("ysolde-marr").hp.max, current: 1, temp: 0 } })
+            check(Store.sessionLog.entries.length === count + 1, "damage logged")
+            logCount = Store.sessionLog.entries.length
+            Store.py.call("sailsheet.read_store", [], function(text) {
+                var d = JSON.parse(text)
+                d.characters[0].hp.current = 2
+                Store.py.call("sailsheet.write_store", [JSON.stringify(d)], function() {
+                    Store.load(function() { quietDone = true }, true)
+                })
+            })
+        })
+        after(function() { return quietDone }, function() {
+            check(Store.sessionLog.entries.length === logCount, "a quiet load logs nothing")
+            check(Store.sessionLog.seen["ysolde-marr"].hp.current === 2, "but sees it")
+            Store.py.call("sailsheet.read_log", [], function(text) {
+                check(Log.parse(text).entries.length === logCount, "session-log.json saved")
+                logSaved = true
+            })
+        })
+        after(function() { return logSaved }, function() {
+            Store.change("ysolde-marr", { hp: { max: Store.character("ysolde-marr").hp.max, current: 3, temp: 0 } })
         })
         after(function() { return true }, function() {
             Store.py.call("sailsheet.read_store", [], function(text) {
@@ -366,6 +409,9 @@ Item {
     property bool done: false
     property int hpGain: 0
     property bool fightSaved: false
+    property bool quietDone: false
+    property bool logSaved: false
+    property int logCount: 0
 
     Timer {
         interval: 50; repeat: true; running: true

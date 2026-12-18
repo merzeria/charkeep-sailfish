@@ -81,6 +81,10 @@ Page {
 
     function rest(isLong) {
         var r = Res.rest(c, isLong)
+        var before = c.hp ? c.hp.current : 0
+        Store.hush(c.id)
+        Store.logEntry({ kind: "rest", "long": isLong, id: c.id, name: c.name,
+                         healed: isLong && c.hp && c.hp.max > 0 ? Math.max(0, c.hp.max - before) : 0 })
         if (isLong) {
             if (r.slots) r.back.push(qsTr("spell slots"))
             if (r.exhaustion) r.back.push(qsTr("a level of exhaustion"))
@@ -695,7 +699,11 @@ Page {
                 ListItem {
                     width: column.width
                     contentHeight: Theme.itemSizeSmall
-                    onClicked: page.setExtras(Res.use(page.c, modelData.name, 1))
+                    onClicked: {
+                        var used = Res.use(page.c, modelData.name, 1)
+                        if (used) Store.logEntry({ kind: "resource", id: page.c.id, name: page.c.name, resource: modelData.name })
+                        page.setExtras(used)
+                    }
                     onPressAndHold: page.setExtras(Res.use(page.c, modelData.name, -1))
                     Label {
                         x: Theme.horizontalPageMargin

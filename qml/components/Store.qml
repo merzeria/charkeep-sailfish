@@ -3,6 +3,7 @@ import QtQuick 2.0
 import io.thp.pyotherside 1.5
 import "../js/Characters.js" as Chars
 import "../js/Encounter.js" as Fight
+import "../js/SessionLog.js" as Log
 import "../js/Dice.js" as Dice
 import "../js/Resources.js" as Res
 
@@ -44,13 +45,56 @@ Item {
     // mistakes a trimmed copy for a change).
     property var raw: ({ version: 1, characters: [] })
 
-    function load(then) {
-        py.call("sailsheet.read_store", [], function(text) {
-            adopt(text)
-            ready = true
-            if (then) then()
+    // quiet: what changed is taken in without writing it in the session
+    // log (after a sync, the changes come from the computer's own log).
+    function load(then, quiet) {
+        py.call("sailsheet.read_log", [], function(logText) {
+            sessionLog = Log.parse(logText)
+            py.call("sailsheet.read_store", [], function(text) {
+                adopt(text)
+                ready = true
+                observe(quiet)
+                if (then) then()
+            })
         })
     }
+
+    // ---- The session log (session-log.json beside the list, as the app keeps it)
+
+    property var sessionLog: Log.empty()
+    // Ids whose next look leaves out hit points and conditions: a rest says
+    // what it did itself.
+    property var hushed: ({})
+
+    function observe(quiet) {
+        var r = Log.observe(sessionLog, characters, quiet ? allIds() : hushed)
+        hushed = ({})
+        if (quiet) {
+            var log = Log.copy(sessionLog)
+            log.seen = r.log.seen
+            r = { log: log, changed: true }
+        }
+        if (r.changed) setLog(r.log)
+    }
+
+    function allIds() {
+        var out = {}
+        for (var i = 0; i < characters.length; i++) out[characters[i].id] = true
+        return out
+    }
+
+    function setLog(log) {
+        if (!log) return false
+        sessionLog = log
+        py.call("sailsheet.write_log", [Log.text(log)], function(ok) {
+            if (!ok) error = qsTr("Couldn't save the session log")
+        })
+        return true
+    }
+
+    function logEntry(entry) { return setLog(Log.add(sessionLog, entry)) }
+
+    function hush(id) { hushed = withKey(hushed, id, true) }
 
     // The list from the file's text: raw as it is, characters as checked.
     function adopt(text) {
@@ -92,6 +136,7 @@ Item {
         py.call("sailsheet.write_store", [JSON.stringify(raw, null, 2) + "\n"], function(ok) {
             if (!ok) error = qsTr("Couldn't save the characters")
         })
+        observe(false)
     }
 
     // As the file keeps a field: a sheet beside the list by its name there.

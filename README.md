@@ -4,7 +4,7 @@ Omasheet at the table, on a Sailfish OS phone: a D&D 5e character's hit
 points, rolls for every number on the sheet, attacks, resources, hit dice,
 rests, death saves and a dice tray; spells and slots, conditions, features,
 equipment, guns and weapon mastery; a party page with initiative and
-monsters; XP and level-ups with the Omasheet app's
+monsters; a session log; XP and level-ups with the Omasheet app's
 steps (class or a new one, hit points, ability increase or feat, subclass,
 weapon mastery, spells), written to the sheet; and syncing with Omasheet on
 the computer over Wi-Fi.

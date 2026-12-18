@@ -18,6 +18,10 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Session log")
+                onClicked: pageStack.push(Qt.resolvedUrl("SessionLogPage.qml"))
+            }
+            MenuItem {
                 text: qsTr("Party and initiative")
                 visible: Store.characters.length > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("PartyPage.qml"))
