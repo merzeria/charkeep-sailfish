@@ -132,6 +132,40 @@ Item {
         })
     }
 
+    // ---- Features: what each sheet says, read once a run, like spellbooks.
+    property var traits: ({})
+
+    function loadTraits(c) {
+        if (!c || c.pdf === "") return
+        var entry = traits[c.id]
+        if (entry && entry.pdf === c.pdf && (entry.sections || entry.loading)) return
+        traits = withKey(traits, c.id, { pdf: c.pdf, sections: null, loading: true, failed: false })
+        var id = c.id, pdf = c.pdf
+        py.call("sailsheet.traits", [pdf], function(result) {
+            var ok = !!result && result.ok === true && Array.isArray(result.sections)
+            traits = withKey(traits, id, { pdf: pdf, sections: ok ? Chars.normalizeTraits(result.sections) : null,
+                                           loading: false, failed: !ok })
+        })
+    }
+
+    // The sheet's sections less those hidden in Omasheet, then the
+    // character's own; a character without a sheet has the builder's.
+    function featureSections(c) {
+        if (!c) return []
+        var entry = traits[c.id]
+        var own = Chars.ownFeatures(c)
+        var sections = entry && entry.pdf === c.pdf && entry.sections ? entry.sections : []
+        if (c.pdf === "") sections = [{ title: qsTr("From Omasheet's builder"), features: Chars.builtFeatures(c) }]
+        sections = sections.concat([{ title: qsTr("Added in Omasheet"), features: own.features, own: true }])
+        var out = []
+        for (var i = 0; i < sections.length; i++) {
+            var s = sections[i]
+            var shown = (s.features || []).filter(function(f) { return s.own || f.name === "" || own.hidden.indexOf(f.name) < 0 })
+            if (shown.length > 0) out.push({ title: s.title, features: shown })
+        }
+        return out
+    }
+
     function slotsOf(c) {
         var book = bookOf(c)
         return c ? Res.spellSlots(c, book ? book.slots : null) : { slots: [], pact: null }

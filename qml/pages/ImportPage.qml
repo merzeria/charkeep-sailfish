@@ -15,7 +15,9 @@ Page {
 
     function look() {
         Store.py.call("sailsheet.find_shared", [], function(found) {
-            files = found
+            // A sheet that's already someone's isn't offered again.
+            var used = Store.characters.map(function(c) { return c.pdf })
+            files = (found || []).filter(function(f) { return f.kind !== "pdf" || used.indexOf(f.path) < 0 })
             looked = true
         })
     }

@@ -43,6 +43,15 @@ def write_all(target):
             app = dict(c["stats"])
             app["level"] = c.get("sheetLevel") or c["level"]
             app["ac"] = 19
+            app["weapons"] = app.get("weapons", []) + [
+                {"name": "Pistol", "atk": 5, "damage": "1d10+3 Piercing", "notes": "Reload 4, Misfire 1",
+                 "shots": 4, "misfire": 1, "ammo": "bullets"},
+                {"name": "Rapier", "atk": 5, "damage": "1d8+3 Piercing", "mastery": "Vex", "mod": 3},
+                {"name": "Greataxe", "atk": 5, "damage": "1d12+3 Slashing", "mastery": "Graze", "mod": 3}]
+            c["equipment"]["magic"] = [{"name": "Ring of Protection", "attuned": True, "attunement": True},
+                                       {"name": "Cloak of Elvenkind", "attuned": True, "attunement": True},
+                                       {"name": "Boots of Speed", "attuned": True, "attunement": True},
+                                       {"name": "Amulet of Health", "attuned": False, "attunement": True}]
             c.setdefault("extras", {})["app"] = app
         path = os.path.join(target, c["name"] + ".omasheet")
         with open(path, "w", encoding="utf-8") as f:
@@ -89,4 +98,5 @@ WREN = {"CharacterName": "Wren Æsk", "ClassLevel": "Wizard 3", "XP": "900", "HP
         "spellName2": "=== 1st LEVEL ===", "spellName3": "Magic Missile", "spellPrepared3": "P",
         "spellName4": "Shield", "spellPrepared4": "O", "spellName5": "Detect Magic [R]", "spellPrepared5": "O",
         "spellName6": "=== 2nd LEVEL ===", "spellName7": "Misty Step", "spellPrepared7": "P",
-        "SlotsTotal19": "4", "SlotsTotal20": "2"}
+        "SlotsTotal19": "4", "SlotsTotal20": "2",
+        "FeaturesTraits1": "=== WIZARD FEATURES ===\n* Arcane Recovery • 1 / Long Rest\nRegain spell slots on a short rest.\n\n* Spellcasting\nYou cast wizard spells."}

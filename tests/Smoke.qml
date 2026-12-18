@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import "qml/components"
 import "qml/js/Resources.js" as Res
 import "qml/js/Characters.js" as Chars
+import "qml/js/Equipment.js" as Eq
 
 // Drives the real app on the stand-in Silica: import a shared character,
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
@@ -84,6 +85,61 @@ Item {
             field.enterClicked()
             check(p.c.hp.current === 3 && field.text === "", "HP field applies on Enter")
             check(MockState.cover.c && MockState.cover.c.id === "ysolde-marr", "cover shows the character")
+
+            // Guns: four shots, then empty until reloaded; a 1 misfires.
+            function weapon(name) { return p.stats.weapons.filter(function(x) { return x.name === name })[0] }
+            var pistol = weapon("Pistol")
+            check(pistol && pistol.shots === 4, "pistol loads 4: " + JSON.stringify(pistol))
+            for (var n = 0; n < 6; n++) { p.attack(pistol); if (Res.misfired(p.c, pistol)) p.repairWeapon(pistol) }
+            check(Res.shotsLeft(p.c, pistol) === 0, "pistol emptied")
+            var before = Store.history.length
+            p.attack(pistol)
+            check(Store.history.length === before, "an empty gun doesn't fire")
+            p.reloadWeapon(pistol)
+            check(Res.shotsLeft(p.c, pistol) === 4, "reloaded")
+            p.setExtras(Res.setMisfired(p.c, pistol, true))
+            p.attack(pistol)
+            check(Store.history.length === before, "a misfired gun doesn't fire")
+            p.repairWeapon(pistol)
+
+            // Mastery: Vex gives the next attack advantage; Graze rolls the modifier.
+            var rapier = weapon("Rapier")
+            p.attack(rapier)
+            check(p.masteryWeapon && p.masteryWeapon.mastery === "Vex", "Vex offered")
+            p.vexed = true
+            p.masteryWeapon = null
+            p.attack(rapier)
+            check(/kh1/.test(Store.lastRoll.notation) && !p.vexed, "Vex attack has advantage: " + Store.lastRoll.notation)
+            p.attack(weapon("Greataxe"))
+            p.graze(p.masteryWeapon)
+            check(Store.lastRoll.total === 3 && !p.masteryWeapon, "graze deals the modifier")
+
+            // Conditions and exhaustion.
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/ConditionsPage.qml"), { characterId: "ysolde-marr" })
+            var cp = page()
+            cp.set(Res.toggleCondition(cp.c, "Poisoned"))
+            cp.set(Res.setExhaustion(cp.c, 2))
+            check(cp.on.length === 1 && cp.on[0] === "Poisoned" && cp.exhaustion === 2, "poisoned, exhaustion 2")
+            MockState.stack.pop()
+            p.rest(true)
+            check(Res.exhaustionOf(p.c) === 1 && Res.conditionsOf(p.c).length === 1, "a long rest takes one exhaustion level")
+
+            // Equipment: coins, gear, attunement up to three.
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/EquipmentPage.qml"), { characterId: "ysolde-marr" })
+            var ep = page()
+            ep.set(Eq.setCoin(ep.e, "gp", 25))
+            ep.set(Eq.addItem(ep.e, "Rope, hempen (50 feet)", 1))
+            ep.set(Eq.addItem(ep.e, "rope, hempen (50 feet)", 1))
+            var rope = Eq.list(ep.e, "items").filter(function(x) { return /rope/i.test(x.name) })[0]
+            check(ep.coins.gp === 25 && rope.qty === 2, "coins and gear: " + JSON.stringify(rope))
+            check(Eq.toggleAttuned(ep.e, 3).error === "full", "no fourth attunement")
+            ep.set(Eq.toggleAttuned(ep.e, 0).equipment)
+            ep.set(Eq.toggleAttuned(ep.e, 3).equipment)
+            check(Eq.list(ep.e, "magic")[3].attuned === true, "attuned after ending one")
+            ep.set(Eq.setCountAmmo(ep.e, true))
+            MockState.stack.pop()
+            check(Res.countsAmmo(p.c), "the table counts ammunition")
+            p.changeHp("=3")
             MockState.stack.push(Qt.resolvedUrl("qml/pages/DicePage.qml"))
             var d = page()
             d.pool = d.pool
@@ -97,7 +153,8 @@ Item {
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ImportPage.qml"))
         })
         after(function() { return page().looked }, function() {
-            var pdf = page().files.filter(function(f) { return f.kind === "pdf" })[0]
+            check(page().files.every(function(f) { return f.file !== "Ysolde Marr.pdf" }), "Ysolde's own sheet isn't offered")
+            var pdf = page().files.filter(function(f) { return f.file === "ddb_123.pdf" })[0]
             page().importFile(pdf)
         })
         after(function() { if (page().failure) fail("import: " + page().failure); return page().characterId === "wren-sk" && !!page().c }, function() {
@@ -110,6 +167,15 @@ Item {
         })
         after(function() { return !page().reading }, function() {
             check(page().c.hp.current === 10, "reading again keeps the tracked HP")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/FeaturesPage.qml"), { characterId: "wren-sk" })
+        })
+        after(function() { return page().entry && !page().entry.loading }, function() {
+            var fp = page()
+            check(fp.sections.length === 1 && fp.sections[0].title === "Wizard Features"
+                  && fp.sections[0].features[0].name === "Arcane Recovery", "features from the sheet: " + JSON.stringify(fp.sections))
+            fp.toggle("0/0")
+            check(fp.open["0/0"] === true, "a feature opens")
+            MockState.stack.pop()
             check(page().casts, "a wizard casts")
             MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellsPage.qml"), { characterId: "wren-sk" })
         })

@@ -11,4 +11,5 @@ MouseArea {
     property alias contentItem: inner
     Item { id: inner; anchors.fill: parent }
     function remorseAction(text, action) { action() }
+    function openMenu() {}
 }

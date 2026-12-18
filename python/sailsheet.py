@@ -381,3 +381,9 @@ def spell_text(name, rules):
     """A spell's description from the wiki (kept for a month in the
     cache): {ok, spell: {kind, time, range, components, duration, text}}."""
     return sheet("spell", str(name)[:80], "--rules", "2024" if rules == "2024" else "2014")
+
+
+def traits(path):
+    """The features and traits on a character's sheet, by section:
+    {ok, sections: [{title, features: [{name, source, uses, text, options}]}]}."""
+    return sheet("traits", path)

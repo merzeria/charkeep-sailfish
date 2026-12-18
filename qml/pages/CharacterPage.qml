@@ -39,6 +39,7 @@ Page {
             reading = false
             if (result && result.ok && Store.takeStats(id, result.stats)) {
                 Store.spellbooks = Store.withKey(Store.spellbooks, id, undefined)
+                Store.traits = Store.withKey(Store.traits, id, undefined)
                 Store.loadSpellbook(Store.character(id))
                 Store.notify(qsTr("Read the sheet again"), "")
             }
@@ -97,9 +98,95 @@ Page {
         else setExtras(r.extras)
     }
 
+    // Weapon mastery: the weapon last attacked with while its mastery is
+    // offered, and Vex's advantage waiting for the next attack.
+    property var masteryWeapon: null
+    property bool vexed: false
+
+    function ammoName(kind) {
+        return { bullets: qsTr("bullets"), arrows: qsTr("arrows"), bolts: qsTr("bolts"), slingBullets: qsTr("sling bullets"),
+                 needles: qsTr("needles"), cells: qsTr("energy cells") }[kind] || kind
+    }
+
+    function gunText(why, w) {
+        if (why === "misfired") return qsTr("%1 has misfired: repair it first (hold it for the menu)").arg(w.name)
+        if (why === "out") return qsTr("No %1 left for the %2").arg(ammoName(w.ammo)).arg(w.name)
+        return qsTr("%1 is empty: reload it (hold it for the menu)").arg(w.name)
+    }
+
+    // An attack: a gun that's empty, out of ammunition or misfired doesn't
+    // fire; Vex's advantage is used up; a Misfire score or lower jams it.
     function attack(w) {
-        var result = Store.rollCheck(qsTr("%1 attack").arg(w.name), w.atk)
-        if (result) critWeapon = result.natural === 20 ? w.name : ""
+        var why = Res.canFire(c, w, 1)
+        if (why !== "") {
+            Store.notify(gunText(why, w), "")
+            return
+        }
+        var mode = Chars.attackMode(Store.rollMode, vexed)
+        Store.rollMode = "normal"
+        var label = vexed ? qsTr("%1 attack, with Vex").arg(w.name) : qsTr("%1 attack").arg(w.name)
+        if (mode === "adv") label += " " + qsTr("(advantage)")
+        else if (mode === "dis") label += " " + qsTr("(disadvantage)")
+        var result = Store.roll(label, Dice.checkNotation(w.atk || 0, mode))
+        if (!result) return
+        vexed = false
+        var extras = Res.fire(c, w, 1)
+        if (Res.misfires(w, result.natural)) {
+            extras = Res.setMisfired(withExtras(extras), w, true)
+            critWeapon = ""
+            masteryWeapon = null
+            Store.notify(qsTr("%1 misfired!").arg(w.name), qsTr("Repairing it takes an action and a DC %1 tinker's tools check.").arg(8 + w.misfire))
+        } else {
+            critWeapon = result.natural === 20 ? w.name : ""
+            masteryWeapon = w.mastery ? w : null
+        }
+        if (extras) setExtras(extras)
+    }
+
+    // The character as it would be with these extras, for chained changes.
+    function withExtras(extras) {
+        var next = {}
+        for (var k in c) next[k] = c[k]
+        if (extras) next.extras = extras
+        return next
+    }
+
+    // Burst fire: ten shots into a 10-foot cube, the damage for each
+    // creature there that fails its save.
+    function burstFire(w) {
+        var why = Res.canFire(c, w, 10)
+        if (why !== "") {
+            Store.notify(why === "empty" ? qsTr("%1 needs 10 shots loaded for burst fire").arg(w.name) : gunText(why, w), "")
+            return
+        }
+        var notation = Dice.damageNotation(w.damage)
+        if (notation === "" || !Store.roll(qsTr("%1 burst fire (DC 15 Dexterity save)").arg(w.name), notation)) return
+        critWeapon = ""
+        masteryWeapon = null
+        setExtras(Res.fire(c, w, 10))
+    }
+
+    function reloadWeapon(w) {
+        var extras = Res.reload(c, w)
+        if (extras) {
+            setExtras(extras)
+            Store.notify(qsTr("Reloaded the %1").arg(w.name), "")
+        } else if (Res.shotsLeft(c, w) >= w.shots) {
+            Store.notify(qsTr("The %1 is already loaded").arg(w.name), "")
+        } else {
+            Store.notify(qsTr("No %1 left to reload the %2").arg(ammoName(w.ammo)).arg(w.name), "")
+        }
+    }
+
+    function repairWeapon(w) {
+        setExtras(Res.setMisfired(c, w, false))
+        Store.notify(qsTr("Repaired the %1").arg(w.name), "")
+    }
+
+    // Graze: a miss still deals the attack's ability modifier.
+    function graze(w) {
+        Store.roll(qsTr("%1 graze").arg(w.name), String(Math.max(0, w.mod || 0)))
+        masteryWeapon = null
     }
 
     function damage(w) {
@@ -233,6 +320,52 @@ Page {
                 }
             }
 
+            // ---- Conditions and exhaustion, always a tap away
+
+            ListItem {
+                id: conditionsRow
+                width: column.width
+                contentHeight: Theme.itemSizeSmall
+                property var on: page.c ? Res.conditionsOf(page.c) : []
+                property int tired: page.c ? Res.exhaustionOf(page.c) : 0
+                onClicked: pageStack.push(Qt.resolvedUrl("ConditionsPage.qml"), { characterId: page.characterId })
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: conditionsRow.on.length === 0 && conditionsRow.tired === 0 ? qsTr("No conditions")
+                        : conditionsRow.on.concat(conditionsRow.tired > 0 ? [qsTr("Exhaustion %1").arg(conditionsRow.tired)] : []).join(", ")
+                    truncationMode: TruncationMode.Fade
+                    color: conditionsRow.on.length > 0 || conditionsRow.tired > 0 ? Theme.highlightColor : Theme.secondaryColor
+                }
+            }
+
+            Row {
+                width: parent.width
+                BackgroundItem {
+                    id: featuresLink
+                    width: parent.width / 2
+                    height: Theme.itemSizeSmall
+                    onClicked: pageStack.push(Qt.resolvedUrl("FeaturesPage.qml"), { characterId: page.characterId })
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Features")
+                        color: featuresLink.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    }
+                }
+                BackgroundItem {
+                    id: equipmentLink
+                    width: parent.width / 2
+                    height: Theme.itemSizeSmall
+                    onClicked: pageStack.push(Qt.resolvedUrl("EquipmentPage.qml"), { characterId: page.characterId })
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Equipment")
+                        color: equipmentLink.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    }
+                }
+            }
+
             // ---- d20 mode and the numbers everyone asks for
 
             ModeRow { width: parent.width }
@@ -312,7 +445,8 @@ Page {
                 }
             }
 
-            // ---- Attacks
+            // ---- Attacks: tap to hit, the damage on the right; hold for a
+            // gun's reload, burst fire and repair.
 
             SectionHeader {
                 text: qsTr("Attacks · tap to hit, damage on the right")
@@ -320,33 +454,59 @@ Page {
             }
             Repeater {
                 model: page.stats && page.stats.weapons ? page.stats.weapons : []
-                Item {
+                ListItem {
+                    id: weaponItem
                     width: column.width
-                    height: Theme.itemSizeMedium
+                    contentHeight: Theme.itemSizeMedium
                     property var w: modelData
-                    BackgroundItem {
-                        id: hit
-                        width: parent.width * 0.6
-                        height: parent.height
-                        onClicked: page.attack(parent.w)
-                        Column {
-                            x: Theme.horizontalPageMargin
-                            width: parent.width - x
-                            anchors.verticalCenter: parent.verticalCenter
-                            Label {
-                                width: parent.width
-                                text: Store.signed(hit.parent.w.atk) + "  " + hit.parent.w.name
-                                truncationMode: TruncationMode.Fade
-                                color: hit.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    property bool loads: w.shots > 0
+                    property int shots: Res.shotsLeft(page.c, w)
+                    property bool jammed: Res.misfired(page.c, w)
+                    onClicked: page.attack(w)
+                    menu: ContextMenu {
+                        MenuItem {
+                            visible: weaponItem.loads
+                            text: qsTr("Reload (%1/%2)").arg(weaponItem.shots).arg(weaponItem.w.shots)
+                            onClicked: page.reloadWeapon(weaponItem.w)
+                        }
+                        MenuItem {
+                            visible: weaponItem.w.burst === true
+                            text: qsTr("Burst fire (10 shots)")
+                            onClicked: page.burstFire(weaponItem.w)
+                        }
+                        MenuItem {
+                            visible: weaponItem.jammed
+                            text: qsTr("Repair")
+                            onClicked: page.repairWeapon(weaponItem.w)
+                        }
+                        MenuItem {
+                            text: qsTr("Critical damage")
+                            visible: Dice.damageNotation(weaponItem.w.damage) !== ""
+                            onClicked: {
+                                page.critWeapon = weaponItem.w.name
+                                page.damage(weaponItem.w)
                             }
-                            Label {
-                                width: parent.width
-                                text: [hit.parent.w.mastery || "", hit.parent.w.notes || ""].filter(function(t) { return t !== "" }).join(" · ")
-                                visible: text !== ""
-                                truncationMode: TruncationMode.Fade
-                                font.pixelSize: Theme.fontSizeExtraSmall
-                                color: Theme.secondaryColor
-                            }
+                        }
+                    }
+                    Column {
+                        x: Theme.horizontalPageMargin
+                        width: parent.width * 0.6 - x
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label {
+                            width: parent.width
+                            text: Store.signed(weaponItem.w.atk) + "  " + weaponItem.w.name
+                            truncationMode: TruncationMode.Fade
+                            color: weaponItem.highlighted ? Theme.highlightColor : Theme.primaryColor
+                        }
+                        Label {
+                            width: parent.width
+                            text: [weaponItem.jammed ? qsTr("misfired") : "",
+                                   weaponItem.loads ? qsTr("%1/%2 shots").arg(weaponItem.shots).arg(weaponItem.w.shots) : "",
+                                   weaponItem.w.mastery || "", weaponItem.w.notes || ""].filter(function(t) { return t !== "" }).join(" · ")
+                            visible: text !== ""
+                            truncationMode: TruncationMode.Fade
+                            font.pixelSize: Theme.fontSizeExtraSmall
+                            color: weaponItem.jammed || (weaponItem.loads && weaponItem.shots === 0) ? Theme.errorColor : Theme.secondaryColor
                         }
                     }
                     BackgroundItem {
@@ -354,18 +514,94 @@ Page {
                         anchors.right: parent.right
                         width: parent.width * 0.4
                         height: parent.height
-                        enabled: Dice.damageNotation(parent.w.damage) !== ""
-                        onClicked: page.damage(parent.w)
+                        enabled: Dice.damageNotation(weaponItem.w.damage) !== ""
+                        onClicked: page.damage(weaponItem.w)
                         Label {
                             anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
-                            width: parent.width - Theme.horizontalPageMargin - Theme.paddingSmall
+                            width: dmg.width - Theme.horizontalPageMargin - Theme.paddingSmall
                             horizontalAlignment: Text.AlignRight
-                            text: (page.critWeapon === dmg.parent.w.name ? "✦ " : "") + dmg.parent.w.damage
+                            text: (page.critWeapon === weaponItem.w.name ? "✦ " : "") + weaponItem.w.damage
                             wrapMode: Text.Wrap
                             maximumLineCount: 2
                             font.pixelSize: Theme.fontSizeSmall
-                            color: page.critWeapon === dmg.parent.w.name || dmg.highlighted ? Theme.highlightColor : Theme.primaryColor
+                            color: page.critWeapon === weaponItem.w.name || dmg.highlighted ? Theme.highlightColor : Theme.primaryColor
                         }
+                    }
+                }
+            }
+
+            // What the last weapon's mastery offers, until it's used or put away.
+            Column {
+                id: mastery
+                width: parent.width
+                visible: !!page.masteryWeapon || page.vexed
+                property var w: page.masteryWeapon
+                property string name: w ? w.mastery : ""
+                Label {
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2 * x
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.highlightColor
+                    text: page.vexed && !mastery.w ? qsTr("Vex: your next attack against that creature has advantage.")
+                        : mastery.w ? mastery.name + ": " + (mastery.name === "Topple" && mastery.w.dc
+                                      ? qsTr("on a hit, a DC %1 Constitution save or it's Prone.").arg(mastery.w.dc)
+                                      : Chars.MASTERIES[mastery.name] || "") : ""
+                }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: Theme.paddingLarge
+                    Button {
+                        visible: mastery.name === "Vex" && !page.vexed
+                        text: qsTr("Hit: advantage next")
+                        onClicked: {
+                            page.vexed = true
+                            page.masteryWeapon = null
+                        }
+                    }
+                    Button {
+                        visible: mastery.name === "Graze"
+                        text: qsTr("Missed: graze %1").arg(mastery.w ? Math.max(0, mastery.w.mod || 0) : 0)
+                        onClicked: page.graze(mastery.w)
+                    }
+                    Button {
+                        text: qsTr("Done")
+                        onClicked: {
+                            page.masteryWeapon = null
+                            if (!mastery.w) page.vexed = false
+                        }
+                    }
+                }
+            }
+
+            // Ammunition, when the table counts it (switched on in Omasheet).
+            Repeater {
+                model: {
+                    if (!page.c || !Res.countsAmmo(page.c) || !page.stats || !page.stats.weapons) return []
+                    var kinds = []
+                    for (var i = 0; i < page.stats.weapons.length; i++) {
+                        var k = page.stats.weapons[i].ammo
+                        if (k && kinds.indexOf(k) < 0) kinds.push(k)
+                    }
+                    return kinds
+                }
+                Item {
+                    width: column.width
+                    height: Theme.itemSizeSmall
+                    IconButton {
+                        id: ammoMinus
+                        anchors { left: parent.left; leftMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                        icon.source: "image://theme/icon-m-remove"
+                        onClicked: page.setExtras(Res.setAmmo(page.c, modelData, Res.ammoOf(page.c, modelData) - 1))
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("%1 %2").arg(Res.ammoOf(page.c, modelData)).arg(page.ammoName(modelData))
+                    }
+                    IconButton {
+                        anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
+                        icon.source: "image://theme/icon-m-add"
+                        onClicked: page.setExtras(Res.setAmmo(page.c, modelData, Res.ammoOf(page.c, modelData) + 1))
                     }
                 }
             }

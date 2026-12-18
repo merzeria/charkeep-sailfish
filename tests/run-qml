@@ -4,6 +4,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 engine=$(command -v podman || command -v docker)
+# Silica puts a BackgroundItem's or ListItem's children in its contentItem:
+# reach the item by id, never by parent.parent.
+if grep -rn 'parent\.parent' qml; then echo "use an id instead of parent.parent" >&2; exit 1; fi
 image=localhost/sailsheet-qml-test
 "$engine" image exists "$image" 2>/dev/null || "$engine" build -q -t "$image" -f tests/Containerfile tests >/dev/null
 work=$(mktemp -d)
