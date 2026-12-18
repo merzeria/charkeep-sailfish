@@ -34,6 +34,20 @@ class PdfTest(unittest.TestCase):
         self.assertEqual(sailsheet.add_pdf(self.path)["pdf"], os.path.join(sailsheet.folder(), "Wren Æsk 2.pdf"))
         self.assertTrue(sailsheet.sheet_stats(r["pdf"])["ok"])
 
+    def test_writes_equipment_and_extras_onto_the_sheet(self):
+        r = sailsheet.add_pdf(self.path)
+        c = {"name": "Wren Æsk", "className": "Wizard", "level": 3, "rules": "2014", "pdf": os.path.basename(r["pdf"]),
+             "stats": r["stats"], "equipment": {"weapons": [{"name": "Dagger", "magic": 1}]},
+             "extras": {"traits": [{"name": "Lucky Coin", "text": "Once a day."}], "profs": [{"type": "language", "name": "Elvish"}]}}
+        w = sailsheet.write_to_sheet(json.dumps(c))
+        self.assertTrue(w["ok"], w)
+        # This small test sheet has an AC box but no weapon rows.
+        self.assertIn("AC", w["written"])
+        self.assertIn("attacks-full", w["notes"])
+        self.assertIn("stats", w)
+        c["pdf"] = "missing.pdf"
+        self.assertEqual(sailsheet.write_to_sheet(json.dumps(c))["error"], "not-found")
+
     def test_spellbook_from_the_sheet(self):
         book = sailsheet.spellbook(self.path)
         self.assertTrue(book["ok"], book)

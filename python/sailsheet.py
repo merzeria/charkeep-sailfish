@@ -463,6 +463,50 @@ def add_pdf(path):
     return {"ok": True, "pdf": target, "read": read, "stats": stats.get("stats") if stats.get("ok") else None}
 
 
+def make_sheet(character_json):
+    """A printable sheet for the character: the official fillable 5e sheet
+    (fetched once), filled in with the app's numbers, beside the list, as
+    the app's Printable sheet makes one. A character with a sheet already
+    gets a new one carrying what the old one has. {ok, path, stats, notes}
+    or {ok: false, error}."""
+    import rules
+    try:
+        c = json.loads(character_json)
+    except ValueError:
+        return {"ok": False, "error": "unreadable"}
+    values = rules.derive(c)
+    target = free_path(folder(), file_base(c.get("name") or "", "Character"), ".pdf")
+    os.makedirs(folder(), exist_ok=True)
+    args = ["fill", target, "--values", json.dumps(values)]
+    source = c.get("pdf") or ""
+    if source and not os.path.isabs(source):
+        source = os.path.join(folder(), source)
+    if source and os.path.isfile(source):
+        args += ["--from", source]
+    r = sheet(*args)
+    if r.get("ok"):
+        r["path"] = target
+    return r
+
+
+def write_to_sheet(character_json):
+    """The equipment, and what was added here, written onto the character's
+    own sheet, as the app's Write to sheet does: {ok, stats, notes}."""
+    import rules
+    try:
+        c = json.loads(character_json)
+    except ValueError:
+        return {"ok": False, "error": "unreadable"}
+    pdf = c.get("pdf") or ""
+    if pdf and not os.path.isabs(pdf):
+        pdf = os.path.join(folder(), pdf)
+    if not pdf or not os.path.isfile(pdf):
+        return {"ok": False, "error": "not-found"}
+    values = rules.derive(c)
+    values["added"] = rules.added_in_app(c, values)
+    return sheet("apply", pdf, "--values", json.dumps(values))
+
+
 def sheet_stats(path):
     """The numbers on a character's sheet again (after a level-up on the
     computer, say): {ok, stats} or {ok: false, error}."""

@@ -235,6 +235,34 @@ Page {
                  crit ? Dice.critNotation(notation) : notation)
     }
 
+    // A sheet for a character without one (the official 5e sheet, filled
+    // in), which becomes theirs; or what changed here written onto theirs.
+    function makeSheet() {
+        reading = true
+        Store.py.call("sailsheet.make_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
+            reading = false
+            if (!r || !r.ok) {
+                Store.notify(qsTr("Couldn't make the sheet"), r && r.error === "offline"
+                             ? qsTr("The blank sheet is fetched once from Wizards of the Coast; try again online.") : "")
+                return
+            }
+            Store.change(characterId, { pdf: r.path })
+            if (r.stats) Store.takeStats(characterId, r.stats)
+            Store.notify(qsTr("Sheet made"), r.path.replace(/^.*\/Documents\//, "Documents/"))
+        })
+    }
+    function writeSheet() {
+        reading = true
+        Store.py.call("sailsheet.write_to_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
+            reading = false
+            if (!r || !r.ok) { Store.notify(qsTr("Couldn't write the sheet"), r ? r.error || "" : ""); return }
+            if (r.stats) Store.takeStats(characterId, r.stats)
+            Store.spellbooks = ({})
+            Store.traits = ({})
+            Store.notify(qsTr("Written to the sheet"), "")
+        })
+    }
+
     function abilityName(a) {
         return { str: qsTr("Strength"), dex: qsTr("Dexterity"), con: qsTr("Constitution"),
                  "int": qsTr("Intelligence"), wis: qsTr("Wisdom"), cha: qsTr("Charisma") }[a]
@@ -281,6 +309,10 @@ Page {
                 text: page.c ? qsTr("Level up to %1").arg(LevelUp.target(page.c)) : ""
                 visible: !!page.c && LevelUp.target(page.c) > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
+            }
+            MenuItem {
+                text: page.c && page.c.pdf !== "" ? qsTr("Write to the sheet") : qsTr("Make a printable sheet")
+                onClicked: page.c.pdf !== "" ? page.writeSheet() : page.makeSheet()
             }
             MenuItem {
                 text: qsTr("Share as a file")

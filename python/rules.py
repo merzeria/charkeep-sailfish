@@ -2448,3 +2448,25 @@ def catalog_lists():
     r = rules()
     return {k: r.get(k) for k in ("weapons", "armor", "gear", "magicItems", "styles", "feats", "masteries", "conditions",
                                   "exhaustion", "reference", "about")}
+
+
+def added_in_app(c, derived):
+    """addedInApp in the app's equipment.cpp: proficiencies, feats and
+    traits added here, for writing onto the character's own sheet."""
+    skills, expertise, saves, profs = [], [], [], []
+    extras = o(c.get("extras"))
+    for v in a(extras.get("profs")):
+        kind, name = s(o(v).get("type")), s(o(v).get("name"))
+        if kind == "skill":
+            skills.append(name)
+        elif kind == "expertise":
+            expertise.append(name)
+        elif kind == "save":
+            saves.append(name)
+        else:
+            profs.append({"type": kind, "name": name})
+    feats = [{"name": to_s(v), "hpPerLevel": hp_per_level_of_feat(to_s(v).lower(), rules_of(c))} for v in a(c.get("feats"))]
+    traits = [{"name": v.get("name"), "text": v.get("text")} if isinstance(v, dict) else {"name": to_s(v)}
+              for v in a(extras.get("traits"))]
+    return {"prof": derived["prof"], "level": derived["level"], "skills": skills, "expertise": expertise,
+            "saves": saves, "profs": profs, "feats": feats, "traits": traits}

@@ -12,7 +12,9 @@ style, equipment and spells, for the 2014 or 2024 rules); XP and level-ups
 with the Omasheet app's steps (class or a new one, hit points, ability
 increase or feat, subclass, weapon mastery, spells), written to the sheet;
 syncing with Omasheet on the computer over Wi-Fi; sharing a character as an
-`.omasheet` file; and putting a backup of the list back.
+`.omasheet` file; a printable sheet for a character without one (the
+official 5e sheet, filled in), and changes written back onto a sheet; and
+putting a backup of the list back.
 
 Characters come from a character sheet PDF (D&D Beyond's export, or any
 fillable 5e sheet), read by the [Omasheet](https://github.com/merzeria/omasheet)
