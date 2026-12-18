@@ -75,6 +75,7 @@ Page {
         }
 
         PullDownMenu {
+            MenuItem { text: qsTr("Make a new character"); onClicked: pageStack.replace(Qt.resolvedUrl("BuilderPage.qml")) }
             MenuItem { text: qsTr("Look again"); onClicked: page.look() }
         }
 

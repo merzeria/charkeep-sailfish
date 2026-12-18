@@ -158,8 +158,13 @@ function featNames(c) {
   return out
 }
 
+// As the app's Character::hpPerLevel: the species' (a Dwarf's Toughness),
+// the build's own (a species from the wiki), and the feats'.
 function hpPerLevel(c) {
   var n = Number(c && c.build && c.build.hpPerLevel) || 0
+  var edition = c && c.rules === "2024" ? "2024" : "2014"
+  var species = c && c.build && typeof c.build.species === "string" ? c.build.species : ""
+  if (species && Rules.SPECIES_HP[edition] && Rules.SPECIES_HP[edition].hasOwnProperty(species)) n += Rules.SPECIES_HP[edition][species]
   var feats = featNames(c)
   for (var i = 0; i < feats.length; i++) n += Rules.FEAT_HP[String(feats[i]).toLowerCase()] || 0
   return n

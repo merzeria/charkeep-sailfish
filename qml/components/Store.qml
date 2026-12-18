@@ -174,6 +174,43 @@ Item {
         return c.id
     }
 
+    // A character made by the builder (rules.create's JSON), added and
+    // saved as the Omasheet app adds one: its id, or "".
+    function addBuilt(text) {
+        var c
+        try { c = JSON.parse(String(text || "")) } catch (e) { c = null }
+        if (!c || typeof c !== "object" || !c.id || raw.characters.length >= 50 || rawOf(c.id)) return ""
+        raw.characters.push(c)
+        adopt(JSON.stringify(raw))
+        if (!character(c.id)) {
+            raw.characters.pop()
+            adopt(JSON.stringify(raw))
+            return ""
+        }
+        coverId = c.id
+        save()
+        return c.id
+    }
+
+    // The numbers to roll with (extras.app) worked out again by the
+    // Omasheet app's rules (python/rules.py), as the app does whenever it
+    // saves a character: after a level-up here, they're right at once.
+    function refreshNumbers(id, then) {
+        var r = rawOf(id)
+        if (!r) { if (then) then(false); return }
+        py.call("rules.numbers", [JSON.stringify(r)], function(text) {
+            var app
+            try { app = JSON.parse(String(text || "")) } catch (e) { app = null }
+            if (app && rawOf(id)) {
+                editRaw(id, function(o) {
+                    if (!o.extras || typeof o.extras !== "object" || Array.isArray(o.extras)) o.extras = {}
+                    o.extras.app = app
+                })
+            }
+            if (then) then(!!app)
+        })
+    }
+
     // The sheet's numbers again: the tracker keeps its own current HP.
     function takeStats(id, raw) {
         var c = character(id)
@@ -416,6 +453,7 @@ Item {
         id: py
         Component.onCompleted: {
             addImportPath(Qt.resolvedUrl("../../python"))
+            importModule("rules", function() {})
             importModule("sailsheet", function() {
                 py.call("sailsheet.folder", [], function(f) {
                     store.folder = f

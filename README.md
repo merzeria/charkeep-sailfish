@@ -3,19 +3,21 @@
 Omasheet at the table, on a Sailfish OS phone: a D&D 5e character's hit
 points, rolls for every number on the sheet, attacks, resources, hit dice,
 rests, death saves and a dice tray; spells and slots, conditions, features,
-equipment, guns and weapon mastery; a party page with initiative and
-monsters; a session log; XP and level-ups with the Omasheet app's
-steps (class or a new one, hit points, ability increase or feat, subclass,
-weapon mastery, spells), written to the sheet; and syncing with Omasheet on
-the computer over Wi-Fi.
+equipment, guns and weapon mastery; a party page with initiative, monsters
+and their stat blocks, concentration and group rolls; a session log; a
+character builder (species, background, ability scores, skills, fighting
+style, equipment and spells, for the 2014 or 2024 rules); XP and level-ups
+with the Omasheet app's steps (class or a new one, hit points, ability
+increase or feat, subclass, weapon mastery, spells), written to the sheet;
+and syncing with Omasheet on the computer over Wi-Fi.
 
 Characters come from a character sheet PDF (D&D Beyond's export, or any
 fillable 5e sheet), read by the [Omasheet](https://github.com/merzeria/omasheet)
 app's own `sheet.py`, or from the Omasheet desktop app: share one there
 (Ctrl+E, or ☰ → Share this character). Put the file in Downloads or
-Documents on the phone, then pull down in SailSheet → Add character. They're
-kept in `~/Documents/Omasheet`, the same folder and file format as on a
-computer.
+Documents on the phone, then pull down in SailSheet → Add character. Or make
+one on the phone: pull down → New character. They're kept in
+`~/Documents/Omasheet`, the same folder and file format as on a computer.
 
 ## Building
 
@@ -28,8 +30,11 @@ Copy the RPM to the phone and open it in the file manager to install (allow
 untrusted software in Settings → Untrusted software first).
 
 The rules (dice, resources, rests, characters) are the Omasheet bar plugin's,
-and `python/sheet.py` is the Omasheet app's, all copied with `bin/sync`, which
-also checks the JavaScript stays ES5 for Qt 5.6. `python/vendor` holds pypdf
+and `python/sheet.py` and `python/rules.json` are the Omasheet app's, all
+copied with `bin/sync`, which also checks the JavaScript stays ES5 for Qt 5.6.
+`python/rules.py` is the app's rules engine (`Character::derive`, the numbers a
+character comes to, and the builder) ported to Python, so a character made
+or levelled up on the phone has the app's numbers at once. `python/vendor` holds pypdf
 (7.2 for Python 3.10 and later, 5.9 for 3.8 and 3.9) and typing_extensions,
 each with its licence.
 
@@ -37,3 +42,9 @@ each with its licence.
 
     python3 -m unittest discover -s tests   # the Python side
     tests/run-qml                           # the real QML on stand-in Silica, Qt 5 in a container
+
+`rules.py` was checked against the app's C++ by fuzzing: thousands of random
+characters (every class, species and background, both rules, multiclassing,
+feats, styles, armor, magic items, masteries, sheets and bonuses) through a
+small harness linked to the app's `libomasheet_core.a`, with the same output
+for each. `tests/fuzz/run` does it again, after a change to the app's rules.

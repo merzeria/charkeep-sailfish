@@ -1,0 +1,12 @@
+#!/bin/sh
+# Builds the harness against the Omasheet app (OMASHEET, ~/Work/omasheet by
+# default) and fuzzes python/rules.py against it with three seeds.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+app=${OMASHEET:-$HOME/Work/omasheet}
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+cmake --build "$app/build" --target omasheet_core >/dev/null
+cmake -S "$here" -B "$build" -DOMASHEET="$app" -DCMAKE_BUILD_TYPE=Release >/dev/null
+cmake --build "$build" -j >/dev/null
+for seed in 1 2 3; do python3 -B "$here/fuzz.py" "$seed" 1500 "$build/derive"; done

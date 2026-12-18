@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Copies the bar plugin's rules (Characters.js, Dice.js, Resources.js) into
 qml/js/, so SailSheet and the plugin roll, rest and count the same way, and
-the Omasheet app's sheet.py (which reads D&D Beyond PDFs) into python/.
+the Omasheet app's sheet.py (which reads D&D Beyond PDFs) and rules.json
+(for python/rules.py, the app's rules engine) into python/.
 
 Sailfish OS apps run on Qt 5.6, whose JavaScript is ES5. The plugin keeps to
 ES5 apart from Object.assign, which is swapped for a helper here; anything
@@ -84,7 +85,11 @@ def main():
         f.write(sheet)
     print("copied sheet.py from " + app)
     with open(os.path.join(app, "src", "rules.json"), encoding="utf-8") as f:
-        rules = json.load(f)
+        rules_text = f.read()
+    rules = json.loads(rules_text)
+    with open(os.path.join(HERE, "python", "rules.json"), "w", encoding="utf-8") as f:
+        f.write(rules_text)
+    print("copied rules.json from " + app)
     with open(os.path.join(HERE, "qml", "js", "LevelRules.js"), "w", encoding="utf-8") as f:
         f.write(level_rules(rules))
     print("made LevelRules.js from rules.json")
@@ -94,7 +99,7 @@ def main():
 def level_rules(rules):
     """What a level-up needs from the app's rules.json: classes (hit die,
     weapons, what multiclassing asks), weapons with a mastery, masteries,
-    and feats that add hit points each level."""
+    and feats and species that add hit points each level."""
     classes = {}
     for key, c in sorted(rules["classes"].items()):
         mc = c.get("multiclass") or {}
@@ -115,6 +120,10 @@ def level_rules(rules):
     for f in rules.get("feats", []):
         if f.get("hpPerLevel"):
             feat_hp[f["name"].lower()] = f["hpPerLevel"]
+    species_hp = {}
+    for edition, found in sorted((rules.get("species") or {}).items()):
+        species_hp[edition] = {sp["name"]: sp["hpPerLevel"] for sp in found if sp.get("hpPerLevel")}
+
     def js(value):
         return json.dumps(value, ensure_ascii=False, sort_keys=True)
     return "\n".join([
@@ -127,6 +136,7 @@ def level_rules(rules):
         "var MASTERIES = " + js(rules.get("masteries", {})),
         "var SKILLS = " + js(rules["skills"]),
         "var FEAT_HP = " + js(feat_hp),
+        "var SPECIES_HP = " + js(species_hp),
         ""])
 
 

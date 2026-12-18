@@ -472,6 +472,115 @@ Item {
             check(page().result && page().result.error === "unreachable", "no computer there: " + JSON.stringify(page().result))
             MockState.stack.pop()
             check(Store.characters.length === 0, "removed")
+
+            // The builder: a level-1 Fighter made here, offline (so without
+            // the wiki's features), with the app's own numbers.
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/BuilderPage.qml"))
+        })
+        after(function() { return page().v && page().v.active }, function() {
+            var b = page()
+            check(b.stepName === "basics" && !b.v.canGoOn, "basics first, needing a name and class")
+            b.set("name", "Hollis Æsk")
+            b.set("className", "Fighter")
+            b.set("startLevel", 2)
+        })
+        after(function() { return page().d.className === "Fighter" && !page().fetching }, function() {
+            var b = page()
+            check(b.planFailed && b.d.name === "Hollis Æsk" && b.v.canGoOn, "offline: no plan, but can go on: " + [b.planFailed, b.d.name, b.v.canGoOn, JSON.stringify(b.v.plan)])
+            check(b.v.steps.join() === "basics,species,background,abilities,skills,style,equipment,review", "steps: " + b.v.steps.join())
+            b.act("next")
+        })
+        after(function() { return page().stepName === "species" }, function() {
+            check(!page().v.canGoOn, "a species is needed")
+            page().set("species", "Dwarf")
+        })
+        after(function() { return page().d.species === "Dwarf" }, function() { page().act("next") })
+        after(function() { return page().stepName === "background" }, function() { page().set("background", "Soldier") })
+        after(function() { return page().d.background === "Soldier" }, function() { page().act("next") })
+        after(function() { return page().stepName === "abilities" }, function() {
+            var b = page()
+            check(b.v.scores.str.base === 15 && b.v.scores.cha.base === 8, "the standard array: " + JSON.stringify(b.v.scores.str))
+            b.set("method", "pointbuy")
+            for (var i = 0; i < 7; i++) b.act("change_score", ["str", 1])
+            for (var j = 0; j < 7; j++) b.act("change_score", ["con", 1])
+            b.act("change_score", ["dex", 1])
+        })
+        after(function() { return page().v.scores.dex.base === 9 }, function() {
+            var b = page()
+            check(b.v.scores.str.base === 15 && b.v.scores.con.base === 15 && b.v.pointsLeft === 8, "point buy: " + b.v.pointsLeft)
+            b.act("next")
+        })
+        after(function() { return page().stepName === "bonuses" }, function() {
+            var b = page()
+            check(!b.v.canGoOn && b.v.bonusRule.allowed.join() === "str,dex,con", "the Soldier's three: " + b.v.bonusRule.allowed.join())
+            b.act("change_bonus", ["str", 1])
+            b.act("change_bonus", ["str", 1])
+            b.act("change_bonus", ["con", 1])
+            b.act("change_bonus", ["dex", 1])
+        })
+        after(function() { return page().v.scores.con.score === 16 }, function() {
+            var b = page()
+            check(b.v.scores.str.score === 17 && b.v.scores.dex.score === 9 && b.v.canGoOn, "+2 and +1, no more: " + JSON.stringify(b.v.bonusRule.chosen))
+            b.act("next")
+        })
+        after(function() { return page().stepName === "skills" }, function() {
+            var b = page()
+            check(b.v.skillRule.fixed.join() === "athletics,intimidation" && b.v.skillRule.classCount === 2, "the Soldier's skills fixed: " + JSON.stringify(b.v.skillRule))
+            b.act("toggle_skill", ["perception"])
+            b.act("toggle_skill", ["survival"])
+            b.act("toggle_skill", ["history"])
+        })
+        after(function() { return page().v.skillRule.chosen.length === 2 && page().v.canGoOn }, function() {
+            check(page().v.skillRule.chosen.join() === "perception,survival", "two, no more")
+            page().act("next")
+        })
+        after(function() { return page().stepName === "style" }, function() { page().set("style", "Defense") })
+        after(function() { return page().d.style === "Defense" }, function() { page().act("next") })
+        after(function() { return page().stepName === "equipment" }, function() {
+            check(page().v.classKit.indexOf("Chain Mail") >= 0 && page().v.classKit.indexOf("8 Javelin") >= 0, "the kit: " + page().v.classKit.join(", "))
+            page().act("next")
+        })
+        after(function() { return page().stepName === "review" }, function() {
+            var p = page().preview
+            check(p.ac === 17, "chain mail and Defense: AC " + p.ac + " " + JSON.stringify(p.acParts))
+            check(page().v.hp === 14, "d10, +3 from Constitution, +1 Dwarven Toughness: " + page().v.hp)
+            check(p.skills.athletics.value === 5 && p.saves.con.value === 5 && p.speed === "30 ft.", "proficiencies: " + p.skills.athletics.value)
+            var sword = p.attacks.filter(function(a) { return a.name === "Greatsword" })[0]
+            check(sword && sword.bonus === "+5" && sword.damage === "2d6+3 slashing", "greatsword: " + JSON.stringify(sword))
+            page().create()
+        })
+        after(function() { return page().characterId === "hollis-aesk" && !!page().c }, function() {
+            var c = Store.character("hollis-aesk")
+            check(c.name === "Hollis Æsk" && c.className === "Fighter" && c.hp.max === 14 && c.hp.current === 14, "made: " + JSON.stringify(c.hp))
+            check(page().stats.ac === 17 && Chars.skillBonus(page().stats, "athletics") === 5, "rolls with the app's numbers")
+            var r = Store.rawOf("hollis-aesk")
+            check(r.build.styles[0] === "Defense" && r.equipment.armor.name === "Chain Mail" && r.extras.app.level === 1 && r.pdf === "",
+                  "kept as the app keeps it")
+            check(c.level === 2 && c.sheetLevel === 1 && LevelUp.target(c) === 2, "made at level 1, with level 2 to come: " + [c.level, c.sheetLevel, LevelUp.due(c), JSON.stringify(Store.rawOf("hollis-aesk")).slice(0, 160)])
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/LevelUpPage.qml"), { characterId: "hollis-aesk" })
+        })
+        after(function() { return page().busy === "" && page().lv && page().lv.plan }, function() {
+            var p = page()
+            // The builder leaves the masteries to the first level-up, as the app's does.
+            check(p.lv.steps.join() === "class,hp,mastery,review", "a fighter's level 2, offline: " + p.lv.steps)
+            p.next()
+            p.lv = LevelUp.chooseHp(p.lv, "average")
+            p.next()
+            var c = Store.character("hollis-aesk")
+            p.lv = LevelUp.toggleMastery(LevelUp.toggleMastery(LevelUp.toggleMastery(p.lv, c, "Greatsword"), c, "Flail"), c, "Javelin")
+            check(p.canGoOn, "three masteries")
+            p.next()
+            p.next()
+        })
+        after(function() { return page().done && page().busy === "" }, function() {
+            var r = Store.rawOf("hollis-aesk")
+            check(r.sheetLevel === 2 && r.hp.max === 14 + 6 + 1 + 3, "level 2 hit points: " + JSON.stringify(r.hp))
+            check(r.extras.app.level === 2 && r.extras.app.ac === 17, "the numbers worked out here, for level 2: " + JSON.stringify(r.extras.app).slice(0, 200))
+            check(page().doneText.indexOf("computer") < 0, "no waiting for the computer: " + page().doneText)
+            var res = Store.characters.filter(function(x) { return x.id === "hollis-aesk" })[0]
+            check(Chars.statsOf(res).ac === 17, "rolls with them")
+            MockState.stack.pop()
+            Store.remove("hollis-aesk")
             console.log("SMOKE OK")
             Qt.quit()
         })

@@ -150,19 +150,21 @@ Page {
         Store.spellbooks = ({})
         Store.traits = ({})
         var lines = [qsTr("%1 is level %2.").arg(who.name).arg(plan.to)]
-        if (!sheet) lines.push(qsTr("Without a sheet, the numbers that follow from the level (attacks, saves, skills) are worked out by Omasheet on the computer at the next sync."))
         for (var i = 0; i < notes.length; i++) {
             var t = noteText(String(notes[i]))
             if (t !== "" && lines.indexOf(t) < 0) lines.push(t)
         }
         doneText = lines.join(" ")
-        if (!sheet) { busy = ""; done = true; return }
+        if (!sheet) {
+            Store.refreshNumbers(who.id, function() { busy = ""; done = true })
+            return
+        }
         // The numbers the table rolls with, read back from the sheet just
         // written: an ability increase or a feat can change any of them.
         Store.py.call("sailsheet.sheet_stats", [who.pdf], function(r) {
             busy = ""
             done = true
-            if (!r || !r.ok || !r.stats) return
+            if (!r || !r.ok || !r.stats) { Store.refreshNumbers(who.id); return }
             Store.editRaw(who.id, function(o) {
                 o.stats = r.stats
                 var max = Number(r.stats.maxHp) || 0
@@ -170,6 +172,7 @@ Page {
                     o.hp = { max: max, current: Math.max(0, Math.min(max, o.hp.current + max - o.hp.max)), temp: o.hp.temp || 0 }
                 }
             })
+            Store.refreshNumbers(who.id)
         })
     }
 

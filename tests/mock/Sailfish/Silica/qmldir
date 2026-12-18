@@ -36,3 +36,6 @@ singleton Clipboard 1.0 Clipboard.qml
 SlideshowView 1.0 SlideshowView.qml
 singleton Orientation 1.0 Orientation.qml
 ComboBox 1.0 ComboBox.qml
+Slider 1.0 Slider.qml
+ValueButton 1.0 ValueButton.qml
+SearchField 1.0 SearchField.qml
