@@ -41,6 +41,7 @@ Page {
                 Repeater {
                     model: Dice.DIE_SIDES
                     BackgroundItem {
+                        id: die
                         width: dice.width / 4
                         height: Theme.itemSizeLarge
                         property int count: page.pool[modelData] || 0
@@ -53,11 +54,11 @@ Page {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "d" + modelData
                                 font.pixelSize: Theme.fontSizeLarge
-                                color: parent.parent.count > 0 ? Theme.highlightColor : Theme.primaryColor
+                                color: die.count > 0 ? Theme.highlightColor : Theme.primaryColor
                             }
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: parent.parent.count > 0 ? "× " + parent.parent.count : " "
+                                text: die.count > 0 ? "× " + die.count : " "
                                 font.pixelSize: Theme.fontSizeExtraSmall
                                 color: Theme.secondaryHighlightColor
                             }
@@ -65,6 +66,7 @@ Page {
                     }
                 }
                 BackgroundItem {
+                    id: clear
                     width: dice.width / 4
                     height: Theme.itemSizeLarge
                     enabled: !Dice.poolIsEmpty(page.pool) || page.modifier !== 0
@@ -75,7 +77,7 @@ Page {
                     Label {
                         anchors.centerIn: parent
                         text: qsTr("Clear")
-                        color: parent.enabled ? Theme.primaryColor : Theme.secondaryColor
+                        color: clear.enabled ? Theme.primaryColor : Theme.secondaryColor
                     }
                 }
             }

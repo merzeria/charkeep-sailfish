@@ -431,6 +431,7 @@ Page {
             Repeater {
                 model: Chars.SKILLS
                 BackgroundItem {
+                    id: skillRow
                     width: column.width
                     height: Theme.itemSizeExtraSmall
                     property int bonus: Chars.skillBonus(page.stats, modelData[0])
@@ -439,13 +440,13 @@ Page {
                     Label {
                         x: Theme.horizontalPageMargin
                         anchors.verticalCenter: parent.verticalCenter
-                        text: page.skillName(modelData[0]) + "  " + (parent.skill ? page.profMark(parent.skill.prof) : "")
-                        color: parent.highlighted ? Theme.highlightColor : Theme.primaryColor
+                        text: page.skillName(modelData[0]) + "  " + (skillRow.skill ? page.profMark(skillRow.skill.prof) : "")
+                        color: skillRow.highlighted ? Theme.highlightColor : Theme.primaryColor
                     }
                     Label {
                         anchors { right: parent.right; rightMargin: Theme.horizontalPageMargin; verticalCenter: parent.verticalCenter }
-                        text: Store.signed(parent.bonus)
-                        color: parent.highlighted ? Theme.highlightColor : Theme.secondaryColor
+                        text: Store.signed(skillRow.bonus)
+                        color: skillRow.highlighted ? Theme.highlightColor : Theme.secondaryColor
                     }
                 }
             }

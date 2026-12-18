@@ -10,6 +10,7 @@ Row {
     Repeater {
         model: row.modes
         BackgroundItem {
+            id: mode
             width: row.width / row.modes.length
             height: Theme.itemSizeExtraSmall
             property bool on: Store.rollMode === modelData[0]
@@ -19,7 +20,7 @@ Row {
                 anchors.centerIn: parent
                 text: modelData[1]
                 font.pixelSize: Theme.fontSizeSmall
-                color: parent.on ? Theme.highlightColor : Theme.secondaryColor
+                color: mode.on ? Theme.highlightColor : Theme.secondaryColor
             }
         }
     }

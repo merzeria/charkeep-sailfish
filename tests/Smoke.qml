@@ -2,6 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "qml/components"
 import "qml/js/Resources.js" as Res
+import "qml/js/Characters.js" as Chars
 
 // Drives the real app on the stand-in Silica: import a shared character,
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
@@ -51,6 +52,11 @@ Item {
             p.changeHp("6")
             check(p.c.hp.temp === 0 && p.c.hp.current === max - 5, "temporary HP soak first: " + JSON.stringify(p.c.hp))
             check(!p.changeHp("nonsense"), "nonsense refused")
+            // What the rows show is what they roll.
+            var athletics = find(p, function(it) { return it.bonus !== undefined && it.skill !== undefined && Chars.SKILLS.length && it.bonus === Chars.skillBonus(p.stats, "athletics") && it.bonus !== 0 })
+            check(!!athletics, "a skill row with a bonus")
+            var shown = find(athletics, function(it) { return it.text === Store.signed(athletics.bonus) })
+            check(!!shown, "skill row shows " + Store.signed(athletics.bonus))
             var w = p.stats.weapons[0]
             check(!!w, "has a weapon")
             p.attack(w)
