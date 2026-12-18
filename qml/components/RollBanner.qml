@@ -5,6 +5,7 @@ import Sailfish.Silica 1.0
 // and each die. Goes after a few seconds, or at a tap.
 Rectangle {
     id: banner
+    objectName: "rollBanner"
     z: 1000
     width: parent ? parent.width : 0
     height: column.height + 2 * Theme.paddingLarge

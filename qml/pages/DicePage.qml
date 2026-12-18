@@ -9,6 +9,8 @@ Page {
     id: page
     property var pool: Dice.emptyPool()
     property int modifier: 0
+    // The roll shows at the top of the list below, so no banner here.
+    readonly property bool showsRolls: true
     property string notation: Dice.poolNotation(pool, modifier, Store.rollMode)
 
     function rollPool() {
@@ -133,6 +135,8 @@ Page {
 
         delegate: ListItem {
             contentHeight: Theme.itemSizeMedium
+            // The newest roll stands out.
+            highlighted: down || index === 0
             onClicked: Store.roll(modelData.label, modelData.notation)
             Label {
                 id: total
@@ -140,7 +144,7 @@ Page {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.itemSizeMedium
                 text: modelData.total
-                font.pixelSize: Theme.fontSizeLarge
+                font.pixelSize: index === 0 ? Theme.fontSizeExtraLarge : Theme.fontSizeLarge
                 color: modelData.outcome === "crit" ? Theme.highlightColor
                      : modelData.outcome === "fumble" ? Theme.errorColor : Theme.primaryColor
             }

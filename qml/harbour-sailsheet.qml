@@ -16,6 +16,12 @@ ApplicationWindow {
 
     Connections {
         target: Store
-        onShown: banner.show(label, total, detail)
+        // A page that lists the rolls itself (the dice tray) needs no banner
+        // for them; messages without a total still show.
+        onShown: {
+            var p = pageStack.currentPage
+            if (total !== "" && p && p.showsRolls === true) return
+            banner.show(label, total, detail)
+        }
     }
 }
