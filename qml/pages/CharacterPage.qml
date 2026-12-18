@@ -40,6 +40,48 @@ Page {
     property var pictures: c ? Chars.picturesOf(c, Store.folder) : ({ token: "", full: "", portrait: "" })
     property string portraitSource: pictures.portrait || pictures.full
 
+    // A picture from the gallery or the camera as the portrait or the full
+    // picture, as the app's Choose picture does. The app cuts a round token
+    // from a portrait; until it next does, the portrait stands in for it.
+    function choosePicture(kind) {
+        var picker = pageStack.push(Qt.resolvedUrl("PicturePickerPage.qml"), { title: kind === "portrait" ? qsTr("Portrait") : qsTr("Full picture") })
+        if (!picker) { Store.notify(qsTr("No picture picker on this phone"), ""); return }
+        picker.selectedContentPropertiesChanged.connect(function() {
+            var path = picker.selectedContentProperties && picker.selectedContentProperties.filePath
+            if (path) setPicture(kind, path)
+        })
+    }
+    function setPicture(kind, path) {
+        var id = characterId
+        Store.py.call("sailsheet.place_picture", [id, kind, path], function(r) {
+            if (!r || !r.ok) { Store.notify(qsTr("That isn't a picture SailSheet can use"), qsTr("A JPEG, PNG or WebP picture")); return }
+            var raw = Store.rawOf(id)
+            var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
+            var picture = build.picture && typeof build.picture === "object" ? build.picture : {}
+            var old = [picture[kind]]
+            picture[kind] = r.stored
+            if (kind === "portrait" || !picture.portrait) {
+                old.push(picture.token)
+                delete picture.token
+                delete picture.crop
+            }
+            build.picture = picture
+            Store.change(id, { build: build })
+            for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [id, old[i]])
+        })
+    }
+    function removePicture(kind) {
+        var raw = Store.rawOf(characterId)
+        var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
+        var picture = build.picture && typeof build.picture === "object" ? build.picture : {}
+        var old = [picture[kind]]
+        delete picture[kind]
+        if (kind === "portrait" || !picture.portrait) { old.push(picture.token); delete picture.token; delete picture.crop }
+        build.picture = picture
+        Store.change(characterId, { build: build })
+        for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [characterId, old[i]])
+    }
+
     function showPictures() {
         var list = []
         if (pictures.portrait) list.push({ title: qsTr("Portrait"), source: pictures.portrait })
@@ -313,6 +355,14 @@ Page {
             MenuItem {
                 text: page.c && page.c.pdf !== "" ? qsTr("Write to the sheet") : qsTr("Make a printable sheet")
                 onClicked: page.c.pdf !== "" ? page.writeSheet() : page.makeSheet()
+            }
+            MenuItem {
+                text: page.pictures.portrait ? qsTr("Another portrait") : qsTr("Choose a portrait")
+                onClicked: page.choosePicture("portrait")
+            }
+            MenuItem {
+                text: page.pictures.full ? qsTr("Another full picture") : qsTr("Choose a full picture")
+                onClicked: page.choosePicture("full")
             }
             MenuItem {
                 text: qsTr("Share as a file")

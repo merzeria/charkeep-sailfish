@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import time
+import urllib.parse
 
 # pypdf, for reading D&D Beyond sheets: 7.2 needs Python 3.10, and 5.9 is
 # the last for 3.8 and 3.9. Both come with the app, in python/vendor.
@@ -393,6 +394,52 @@ def share_character(ident):
         return {"ok": False, "error": "no-folder"}
     return {"ok": True, "path": target, "sheet": "sheet" in files,
             "pictures": "portrait" in files or "full" in files}
+
+
+MAX_PHOTO = 40 * 1024 * 1024
+PICTURE_KINDS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
+
+
+def place_picture(ident, kind, source):
+    """A picture from the phone (the gallery, the camera) as a character's
+    portrait or full picture, as the app's Choose picture does: checked by
+    what's in it, not its name, and copied beside the list as
+    pictures/<id>-<kind>-<time>.<ext>. {ok, stored} or {ok: false, error}."""
+    ident = str(ident or "")
+    if kind not in ("portrait", "full") or not re.match(r"^[^/\\.][^/\\]{0,99}$", ident):
+        return {"ok": False, "error": "unknown"}
+    path = str(source or "")
+    if path.startswith("file://"):
+        path = urllib.parse.unquote(path[7:])
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_PHOTO:
+            return {"ok": False, "error": "picture"}
+        with open(path, "rb") as f:
+            data = f.read(MAX_PHOTO + 1)
+    except OSError:
+        return {"ok": False, "error": "picture"}
+    ext = next((e for magic, e in PICTURE_KINDS.items() if data.startswith(magic)), "")
+    if not ext and picture_is(data, "webp"):
+        ext = "webp"
+    if not ext:
+        return {"ok": False, "error": "picture"}
+    stored = "pictures/%s-%s-%d.%s" % (ident, kind, int(time.time() * 1000), ext)
+    os.makedirs(os.path.join(folder(), "pictures"), exist_ok=True)
+    write_whole(os.path.join(folder(), stored), data)
+    return {"ok": True, "stored": stored}
+
+
+def drop_picture(ident, stored):
+    """Removes a picture file the character no longer uses: only one of
+    theirs in the pictures folder. True when it went."""
+    stored = str(stored or "")
+    if not re.match(r"^pictures/%s-(portrait|full|token)-\d{1,16}\.(jpg|png|webp)$" % re.escape(str(ident or "")), stored):
+        return False
+    try:
+        os.unlink(os.path.join(folder(), stored))
+        return True
+    except OSError:
+        return False
 
 
 def remove_files(character_json):

@@ -194,5 +194,34 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len(os.listdir(directory)), sailsheet.KEEP_BACKUPS)
 
 
+
+class PictureTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        sailsheet.set_home(self.home)
+        os.makedirs(os.path.join(self.home, "Pictures"))
+
+    def photo(self, name, data):
+        path = os.path.join(self.home, "Pictures", name)
+        with open(path, "wb") as f:
+            f.write(data)
+        return path
+
+    def test_places_a_photo_by_what_is_in_it(self):
+        path = self.photo("Bjørn på fjeldet.jpeg", b"\xff\xd8\xff\xe0" + b"0" * 100)
+        r = sailsheet.place_picture("bjoern-aeroe", "portrait", "file://" + path.replace("ø", "%C3%B8").replace("å", "%C3%A5"))
+        self.assertTrue(r["ok"], r)
+        self.assertRegex(r["stored"], r"^pictures/bjoern-aeroe-portrait-\d+\.jpg$")
+        self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), r["stored"])))
+        self.assertTrue(sailsheet.drop_picture("bjoern-aeroe", r["stored"]))
+        self.assertFalse(os.path.exists(os.path.join(sailsheet.folder(), r["stored"])))
+
+    def test_refuses_what_is_not_a_picture(self):
+        self.assertFalse(sailsheet.place_picture("pell", "full", self.photo("x.png", b"not a picture"))["ok"])
+        self.assertFalse(sailsheet.place_picture("pell", "token", self.photo("y.png", b"\x89PNG\r\n\x1a\n"))["ok"])
+        self.assertFalse(sailsheet.place_picture("../pell", "full", self.photo("z.png", b"\x89PNG\r\n\x1a\n"))["ok"])
+        self.assertFalse(sailsheet.drop_picture("pell", "characters.json"))
+        self.assertFalse(sailsheet.drop_picture("pell", "pictures/brindle-full-1.png"))
+
 if __name__ == "__main__":
     unittest.main()

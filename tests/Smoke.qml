@@ -608,6 +608,17 @@ Item {
             Store.py.call("sailsheet.share_character", ["hollis-aesk"], function(r) { shared = r })
         })
         after(function() { return !!shared }, function() {
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/CharacterPage.qml"), { characterId: "hollis-aesk" })
+            page().choosePicture("portrait")
+            check(MockState.stack.depth >= 2, "picker opens")
+            page().selectedContentProperties = { filePath: "/w/home/Pictures/Bjørn på fjeldet.png" }
+            MockState.stack.pop()   // as the picker goes back by itself
+        })
+        after(function() { return !!(Store.rawOf("hollis-aesk").build.picture || {}).portrait }, function() {
+            check(/^pictures\/hollis-aesk-portrait-\d+\.png$/.test(Store.rawOf("hollis-aesk").build.picture.portrait), "portrait chosen")
+            check(page().portraitSource.indexOf("hollis-aesk-portrait-") > 0, "and shown")
+            MockState.stack.pop()
+
             check(shared.ok && /Hollis Æsk\.omasheet$/.test(shared.path), "shared: " + JSON.stringify(shared))
             check(page().doneText.indexOf("computer") < 0, "no waiting for the computer: " + page().doneText)
             var res = Store.characters.filter(function(x) { return x.id === "hollis-aesk" })[0]
