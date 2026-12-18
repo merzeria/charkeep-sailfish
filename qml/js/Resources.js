@@ -637,7 +637,7 @@ function setMisfired(c, weapon, on) {
   })
 }
 
-// Object.assign, which Qt 5.6's JavaScript doesn't have (added by bin/sync-js).
+// Object.assign, which Qt 5.6's JavaScript doesn't have (added by bin/sync).
 function assign_(target) {
   for (var i = 1; i < arguments.length; i++) {
     var source = arguments[i]

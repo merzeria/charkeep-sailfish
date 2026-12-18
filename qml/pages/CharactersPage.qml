@@ -22,7 +22,7 @@ Page {
                 onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml"))
             }
             MenuItem {
-                text: qsTr("Import character")
+                text: qsTr("Add character")
                 onClicked: pageStack.push(Qt.resolvedUrl("ImportPage.qml"))
             }
         }
@@ -30,7 +30,7 @@ Page {
         ViewPlaceholder {
             enabled: Store.ready && Store.characters.length === 0
             text: qsTr("No characters yet")
-            hintText: qsTr("In Omasheet on your computer, share a character (Ctrl+E) and copy the .omasheet file to this phone's Downloads or Documents. Then pull down to import it.")
+            hintText: qsTr("Put a character sheet PDF from D&D Beyond, or a character shared from Omasheet on your computer (Ctrl+E), in this phone's Downloads or Documents. Then pull down to add it.")
         }
 
         delegate: ListItem {

@@ -54,3 +54,33 @@ def write_all(target):
 if __name__ == "__main__":
     import sys
     print("\n".join(write_all(sys.argv[1] if len(sys.argv) > 1 else ".")))
+
+
+def sheet_pdf(path, values):
+    """A one-page fillable PDF with these fields filled in, like a D&D
+    Beyond sheet (from the Omasheet app's tests). Needs pypdf on sys.path."""
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, TextStringObject
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(612, 792)
+    refs = ArrayObject()
+    for i, (name, value) in enumerate(values.items()):
+        top = 720 - 30 * i
+        field = DictionaryObject({
+            NameObject("/Type"): NameObject("/Annot"),
+            NameObject("/Subtype"): NameObject("/Widget"),
+            NameObject("/FT"): NameObject("/Tx"),
+            NameObject("/T"): TextStringObject(name),
+            NameObject("/V"): TextStringObject(value),
+            NameObject("/Rect"): ArrayObject([FloatObject(50), FloatObject(top - 20), FloatObject(250), FloatObject(top)]),
+        })
+        refs.append(writer._add_object(field))
+    page[NameObject("/Annots")] = refs
+    writer._root_object[NameObject("/AcroForm")] = DictionaryObject({NameObject("/Fields"): ArrayObject(refs)})
+    with open(path, "wb") as handle:
+        writer.write(handle)
+
+
+WREN = {"CharacterName": "Wren Æsk", "ClassLevel": "Wizard 3", "XP": "900", "HPMax": "17",
+        "HPCurrent": "15", "HPTemp": "", "AC": "12", "STR": "8", "STRmod": "-1", "DEX": "14", "DEXmod": "+2"}

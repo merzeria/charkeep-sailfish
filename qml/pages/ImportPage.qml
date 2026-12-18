@@ -2,8 +2,10 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// The .omasheet files on the phone (Downloads, Documents), newest first.
-// Tapping one adds that character; the file itself stays where it is.
+// Characters to add: .omasheet files shared from Omasheet, and character
+// sheet PDFs (D&D Beyond's, or any fillable 5e sheet), in Downloads and
+// Documents, newest first. A shared file stays where it is; a PDF is
+// copied into ~/Documents/Omasheet beside the list.
 Page {
     id: page
     property var files: []
@@ -20,10 +22,24 @@ Page {
 
     Component.onCompleted: look()
 
-    function importFile(path) {
+    function importFile(file) {
         busy = true
-        Store.py.call("sailsheet.import_shared", [path], function(result) {
+        failure = ""
+        if (file.kind === "pdf") {
+            Store.py.call("sailsheet.add_pdf", [file.path], function(result) {
+                busy = false
+                result = result || { ok: false }
+                var id = result.ok ? Store.addFromSheet(result) : ""
+                if (id !== "") pageStack.replace(Qt.resolvedUrl("CharacterPage.qml"), { characterId: id })
+                else failure = result.error === "no-form" || result.error === "not-a-sheet"
+                               ? qsTr("That PDF isn't a character sheet SailSheet can read: it needs the fillable fields of a D&D Beyond or official 5e sheet.")
+                               : qsTr("That PDF can't be read.")
+            })
+            return
+        }
+        Store.py.call("sailsheet.import_shared", [file.path], function(result) {
             busy = false
+            result = result || { ok: false }
             if (result.ok) {
                 Store.load(function() {
                     pageStack.replace(Qt.resolvedUrl("CharacterPage.qml"), { characterId: result.id })
@@ -44,7 +60,7 @@ Page {
 
         header: Column {
             width: page.width
-            PageHeader { title: qsTr("Import character") }
+            PageHeader { title: qsTr("Add character") }
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
@@ -62,13 +78,13 @@ Page {
 
         ViewPlaceholder {
             enabled: page.looked && page.files.length === 0
-            text: qsTr("No shared characters found")
-            hintText: qsTr("Share a character in Omasheet on your computer (Ctrl+E) and copy the .omasheet file into Downloads or Documents on this phone.")
+            text: qsTr("No characters found")
+            hintText: qsTr("Put a character sheet PDF (from D&D Beyond), or a character shared from Omasheet on your computer (Ctrl+E), in Downloads or Documents on this phone.")
         }
 
         delegate: ListItem {
             contentHeight: Theme.itemSizeMedium
-            onClicked: page.importFile(modelData.path)
+            onClicked: page.importFile(modelData)
             Column {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
@@ -77,6 +93,12 @@ Page {
                     width: parent.width
                     text: modelData.file.replace(/\.omasheet$/i, "")
                     truncationMode: TruncationMode.Fade
+                }
+                Label {
+                    width: parent.width
+                    text: modelData.kind === "pdf" ? qsTr("Character sheet (PDF)") : qsTr("Shared from Omasheet")
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryHighlightColor
                 }
                 Label {
                     width: parent.width

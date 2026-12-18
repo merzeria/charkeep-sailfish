@@ -19,7 +19,20 @@ Page {
     // The weapon whose last attack was a natural 20: its damage is a crit.
     property string critWeapon: ""
 
+    property bool reading: false
+
     Component.onCompleted: Store.coverId = characterId
+
+    // The numbers off the sheet again, after it changed on the computer.
+    function readSheet() {
+        reading = true
+        var id = c.id
+        Store.py.call("sailsheet.sheet_stats", [c.pdf], function(result) {
+            reading = false
+            if (result && result.ok && Store.takeStats(id, result.stats)) Store.notify(qsTr("Read the sheet again"), "")
+            else Store.notify(qsTr("Couldn't read the sheet"), "")
+        })
+    }
 
     function changeHp(input) {
         var result = Chars.applyHpInput(input, c.hp)
@@ -107,6 +120,17 @@ Page {
         contentHeight: column.height + Theme.paddingLarge
 
         PullDownMenu {
+            busy: page.reading
+            MenuItem {
+                text: qsTr("Open sheet")
+                visible: !!page.c && page.c.pdf !== ""
+                onClicked: Qt.openUrlExternally("file://" + page.c.pdf.split("/").map(encodeURIComponent).join("/"))
+            }
+            MenuItem {
+                text: qsTr("Read sheet again")
+                visible: !!page.c && page.c.pdf !== ""
+                onClicked: page.readSheet()
+            }
             MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
             MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
             MenuItem { text: qsTr("Dice"); onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml")) }

@@ -4,8 +4,7 @@
 # isn't needed.
 set -eu
 cd "$(dirname "$0")/.."
-version=$(git describe --tags --match 'v*' 2>/dev/null | sed 's/^v//; s/-/./g' || true)
-[ -n "$version" ] || version=0.1.0
+version=$(cat VERSION)
 engine=$(command -v podman || command -v docker)
 name=harbour-sailsheet-$version
 work=$(mktemp -d)

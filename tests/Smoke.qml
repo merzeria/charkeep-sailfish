@@ -32,9 +32,9 @@ Item {
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ImportPage.qml"))
         })
         after(function() { return page().looked }, function() {
-            check(page().files.length === 3, "three shared files, got " + page().files.length)
+            check(page().files.length === 4, "three shared files and a PDF, got " + page().files.length)
             var ysolde = page().files.filter(function(f) { return f.file === "Ysolde Marr.omasheet" })[0]
-            page().importFile(ysolde.path)
+            page().importFile(ysolde)
         })
         after(function() { return page().characterId === "ysolde-marr" && !!page().c }, function() {
             var p = page()
@@ -88,6 +88,24 @@ Item {
             MockState.stack.pop()
             MockState.stack.pop()
             check(MockState.stack.depth === 1, "back on the list")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/ImportPage.qml"))
+        })
+        after(function() { return page().looked }, function() {
+            var pdf = page().files.filter(function(f) { return f.kind === "pdf" })[0]
+            page().importFile(pdf)
+        })
+        after(function() { if (page().failure) fail("import: " + page().failure); return page().characterId === "wren-sk" && !!page().c }, function() {
+            var p = page()
+            check(p.c.className === "Wizard" && p.c.level === 3, "class and level from the sheet")
+            check(p.c.hp.current === 15 && p.c.hp.max === 17, "HP from the sheet: " + JSON.stringify(p.c.hp))
+            check(/\/Documents\/Omasheet\/Wren Æsk\.pdf$/.test(p.c.pdf), "sheet copied: " + p.c.pdf)
+            p.changeHp("5")
+            p.readSheet()
+        })
+        after(function() { return !page().reading }, function() {
+            check(page().c.hp.current === 10, "reading again keeps the tracked HP")
+            Store.remove("wren-sk")
+            MockState.stack.pop()
         })
         after(function() { return true }, function() {
             Store.py.call("sailsheet.read_store", [], function(text) {

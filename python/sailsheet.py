@@ -9,13 +9,21 @@ Written for the Python 3 that Sailfish OS ships (3.8 or later).
 """
 import base64
 import binascii
+import contextlib
 import datetime
+import io
 import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
+
+# pypdf, for reading D&D Beyond sheets: 7.2 needs Python 3.10, and 5.9 is
+# the last for 3.8 and 3.9. Both come with the app, in python/vendor.
+_here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_here, "vendor", "py310" if sys.version_info >= (3, 10) else "py38"))
 
 STORE = "characters.json"
 BACKUPS = "backups"
@@ -109,14 +117,14 @@ def back_up():
 # ---------------------------------------------------------------- shared files
 
 def places():
-    """Where shared characters are looked for."""
+    """Where shared characters and sheets are looked for."""
     return [os.path.join(_home, "Downloads"), os.path.join(_home, "Documents"), folder(),
             os.path.join(_home, "android_storage", "Download")]
 
 
-def find_shared():
-    """Every .omasheet file in places(), newest first:
-    [{path, file, folder, size, modified}]."""
+def find_shared(suffixes=(".omasheet", ".pdf")):
+    """Every shared character (.omasheet) and PDF in places(), newest first:
+    [{path, file, folder, kind ("shared" or "pdf"), size, modified}]."""
     found = []
     seen = set()
     for place in places():
@@ -125,7 +133,7 @@ def find_shared():
         except OSError:
             continue
         for name in names:
-            if not name.lower().endswith(".omasheet"):
+            if not name.lower().endswith(tuple(suffixes)):
                 continue
             path = os.path.join(place, name)
             real = os.path.realpath(path)
@@ -134,6 +142,7 @@ def find_shared():
             seen.add(real)
             st = os.stat(path)
             found.append({"path": path, "file": name,
+                          "kind": "pdf" if name.lower().endswith(".pdf") else "shared",
                           "folder": place.replace(_home, "~", 1),
                           "size": st.st_size, "modified": int(st.st_mtime)})
     found.sort(key=lambda f: -f["modified"])
@@ -169,6 +178,16 @@ def make_id(name, taken):
 
 def file_base(name, fallback):
     base = " ".join(re.sub(r"[^\w \-]+", "", name).split())[:40]
+    # Where file names can't hold every letter (Python running without a
+    # UTF-8 locale), plain letters: Æsk becomes Aesk, Ø becomes O.
+    try:
+        base.encode(sys.getfilesystemencoding())
+    except UnicodeEncodeError:
+        import unicodedata
+        for a, b in (("Æ", "Ae"), ("æ", "ae"), ("Ø", "O"), ("ø", "o"), ("ß", "ss"), ("Œ", "Oe"), ("œ", "oe")):
+            base = base.replace(a, b)
+        base = unicodedata.normalize("NFKD", base).encode("ascii", "ignore").decode()
+        base = " ".join(base.split())
     return base or fallback
 
 
@@ -297,3 +316,50 @@ def remove_files(character_json):
             except OSError:
                 pass
     return gone
+
+
+# ---------------------------------------------------------------- sheets
+
+def sheet(*args):
+    """Runs one of the Omasheet app's sheet.py commands here, in this
+    Python: its JSON answer, {ok: false, error} when it gave none."""
+    import sheet as helper
+    text = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(text):
+            helper.main([str(a) for a in args])
+    except Exception as error:  # a sheet it can't make sense of
+        return {"ok": False, "error": "failed", "message": str(error)[:300]}
+    lines = text.getvalue().strip().splitlines()
+    try:
+        return json.loads(lines[-1]) if lines else {"ok": False, "error": "failed"}
+    except ValueError:
+        return {"ok": False, "error": "failed"}
+
+
+def add_pdf(path):
+    """Reads a D&D Beyond (or any fillable 5e) sheet and copies it beside
+    the list: {ok, pdf (the copy), read (name, class, level...), stats},
+    or {ok: false, error}. The character itself is made on the QML side."""
+    if not os.path.isfile(path) or os.path.getsize(path) > MAX_SHEET:
+        return {"ok": False, "error": "unreadable"}
+    read = sheet("read", path)
+    if not read.get("ok"):
+        return read
+    if not read.get("name") and not read.get("className"):
+        return {"ok": False, "error": "not-a-sheet"}
+    target = path
+    if os.path.dirname(os.path.realpath(path)) != os.path.realpath(folder()):
+        base = file_base(read.get("name") or "", "") or file_base(os.path.splitext(os.path.basename(path))[0], "Character")
+        target = free_path(folder(), base, ".pdf")
+        os.makedirs(folder(), exist_ok=True)
+        with open(path, "rb") as f:
+            write_whole(target, f.read())
+    stats = sheet("stats", target)
+    return {"ok": True, "pdf": target, "read": read, "stats": stats.get("stats") if stats.get("ok") else None}
+
+
+def sheet_stats(path):
+    """The numbers on a character's sheet again (after a level-up on the
+    computer, say): {ok, stats} or {ok: false, error}."""
+    return sheet("stats", path)

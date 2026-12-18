@@ -14,8 +14,9 @@ cp tests/Smoke.qml "$work/"
 find "$work/qml" -name '*.qml' -exec sed -i -e '/EnterKey\.iconSource/d' -e 's/EnterKey\.onClicked:/onEnterClicked:/' {} +
 mkdir -p "$work/home/Downloads"
 python3 tests/make_shared.py "$work/home/Downloads" >/dev/null
+PYTHONPATH=python/vendor/py310 python3 -c 'import sys; sys.path.insert(0, "tests"); import make_shared as m; m.sheet_pdf(sys.argv[1], m.WREN)' "$work/home/Downloads/ddb_123.pdf"
 out=$("$engine" run --rm -v "$work:/w:Z" -v "$PWD/tests/mock:/mock:ro,Z" -e HOME=/w/home \
-      -e QT_QPA_PLATFORM=offscreen -e QT_QUICK_BACKEND=software -e QML2_IMPORT_PATH=/mock -w /w "$image" \
+      -e LANG=C.UTF-8 -e QT_QPA_PLATFORM=offscreen -e QT_QUICK_BACKEND=software -e QML2_IMPORT_PATH=/mock -w /w "$image" \
       timeout 60 qmlscene Smoke.qml 2>&1) || status=$?
 echo "$out" | grep -v 'QStandardPaths\|propagateSizeHints\|image provider\|Implicitly defined onFoo' || true
 if [ "${status:-0}" -ne 0 ] || ! echo "$out" | grep -q 'SMOKE OK' \

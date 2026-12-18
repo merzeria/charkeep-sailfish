@@ -11,6 +11,50 @@ import sailsheet  # noqa: E402
 import make_shared  # noqa: E402
 
 
+class PdfTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        sailsheet.set_home(self.home)
+        os.makedirs(os.path.join(self.home, "Downloads"))
+        self.path = os.path.join(self.home, "Downloads", "ddb_123.pdf")
+        make_shared.sheet_pdf(self.path, make_shared.WREN)
+
+    def test_finds_pdfs_too(self):
+        self.assertEqual([(f["file"], f["kind"]) for f in sailsheet.find_shared()], [("ddb_123.pdf", "pdf")])
+
+    def test_reads_a_sheet_and_copies_it_beside_the_list(self):
+        r = sailsheet.add_pdf(self.path)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["pdf"], os.path.join(sailsheet.folder(), "Wren Æsk.pdf"))
+        self.assertTrue(os.path.isfile(r["pdf"]) and os.path.isfile(self.path))
+        self.assertEqual((r["read"]["name"], r["read"]["className"], r["read"]["level"]), ("Wren Æsk", "Wizard", 3))
+        self.assertEqual(r["stats"]["currentHp"], 15)
+        self.assertEqual(r["stats"]["abilities"]["dex"]["mod"], 2)
+        # Again: a second copy, never over the first.
+        self.assertEqual(sailsheet.add_pdf(self.path)["pdf"], os.path.join(sailsheet.folder(), "Wren Æsk 2.pdf"))
+        self.assertTrue(sailsheet.sheet_stats(r["pdf"])["ok"])
+
+    def test_names_fall_back_to_plain_letters(self):
+        real = sailsheet.sys.getfilesystemencoding
+        sailsheet.sys.getfilesystemencoding = lambda: "ascii"
+        try:
+            self.assertEqual(sailsheet.file_base("Wren Æsk Øyå", "X"), "Wren Aesk Oya")
+            self.assertEqual(sailsheet.file_base("Ææ", "X"), "Aeae")
+            self.assertEqual(sailsheet.file_base("日本", "X"), "X")
+        finally:
+            sailsheet.sys.getfilesystemencoding = real
+        self.assertEqual(sailsheet.file_base("Wren Æsk", "X"), "Wren Æsk")
+
+    def test_a_pdf_that_isnt_a_sheet(self):
+        plain = os.path.join(self.home, "Downloads", "menu.pdf")
+        make_shared.sheet_pdf(plain, {"Dinner": "soup"})
+        self.assertFalse(sailsheet.add_pdf(plain)["ok"])
+        with open(plain, "wb") as f:
+            f.write(b"%PDF-1.4 broken")
+        self.assertFalse(sailsheet.add_pdf(plain)["ok"])
+        self.assertFalse(os.path.exists(sailsheet.folder()))
+
+
 class ImportTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
@@ -23,7 +67,7 @@ class ImportTest(unittest.TestCase):
             return json.load(f)["characters"]
 
     def test_finds_shared_files(self):
-        found = sailsheet.find_shared()
+        found = sailsheet.find_shared((".omasheet",))
         self.assertEqual(sorted(f["file"] for f in found), sorted(os.path.basename(p) for p in self.files))
         self.assertTrue(all(f["folder"] == "~/Downloads" for f in found))
 

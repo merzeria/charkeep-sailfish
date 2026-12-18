@@ -56,6 +56,36 @@ Item {
         save()
     }
 
+    // A character made from what sailsheet.add_pdf read off a sheet, added
+    // and saved, as the bar plugin makes one: its id, or "".
+    function addFromSheet(result) {
+        var read = result.read || {}
+        var c = Chars.fromSheet({
+            name: read.name, className: read.className, xp: Number(read.xp) || 0,
+            milestone: read.milestone === true, level: Number(read.level) || 0, rules: read.rules
+        }, result.pdf, characters)
+        if (c.pdf === "") return ""
+        if (result.stats) {
+            c.stats = Chars.normalizeStats(result.stats)
+            c.hp = Chars.normalizeHp({ current: result.stats.currentHp, temp: result.stats.tempHp }, c.stats.maxHp)
+        }
+        characters = characters.concat([c])
+        save()
+        return c.id
+    }
+
+    // The sheet's numbers again: the tracker keeps its own current HP.
+    function takeStats(id, raw) {
+        var c = character(id)
+        if (!c || !raw) return false
+        var stats = Chars.normalizeStats(raw)
+        var fresh = !c.hp || c.hp.max <= 0
+        var hp = fresh ? Chars.normalizeHp({ current: raw.currentHp, temp: raw.tempHp }, stats.maxHp)
+                       : Chars.normalizeHp(c.hp, stats.maxHp !== null ? stats.maxHp : c.hp.max)
+        change(id, { stats: stats, hp: hp })
+        return true
+    }
+
     function remove(id) {
         var c = character(id)
         characters = Chars.removeCharacter(characters, id)
