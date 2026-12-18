@@ -70,6 +70,23 @@ Page {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
 
+        PullDownMenu {
+            visible: !!page.s && page.s.own === true
+            MenuItem {
+                text: qsTr("Remove from the spellbook")
+                onClicked: {
+                    var raw = Store.rawOf(page.characterId)
+                    var own = raw && raw.extras && raw.extras.spellbook && raw.extras.spellbook.own || []
+                    for (var i = 0; i < own.length; i++) {
+                        if (String(own[i].name).toLowerCase() !== page.plainName.toLowerCase()) continue
+                        Store.edit(page.characterId, "remove_spell", [i])
+                        pageStack.pop()
+                        return
+                    }
+                }
+            }
+        }
+
         Column {
             id: column
             width: parent.width

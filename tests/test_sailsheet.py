@@ -131,9 +131,38 @@ class ImportTest(unittest.TestCase):
         self.assertTrue(r["ok"])
         c = self.store()[0]
         self.assertEqual(c["name"], "Øyvind Ærø")
-        self.assertEqual(c["id"], "yvind-r")
+        self.assertEqual(c["id"], "oeyvind-aeroe")
         self.assertEqual(c["pdf"], "")
         self.assertEqual(c["build"]["picture"], {"notes": "kept"})
+
+    def test_share_and_add_again(self):
+        first = sailsheet.import_shared(self.files[0])
+        shared = sailsheet.share_character(first["id"])
+        self.assertTrue(shared["ok"] and shared["sheet"] and shared["pictures"], shared)
+        self.assertTrue(shared["path"].endswith("/Ysolde Marr.omasheet"))
+        with open(shared["path"], encoding="utf-8") as f:
+            doc = json.load(f)
+        self.assertNotIn("id", doc["character"])
+        self.assertNotIn("pdf", doc["character"])
+        self.assertNotIn("picture", doc["character"]["build"])
+        again = sailsheet.import_shared(shared["path"])
+        self.assertEqual(again["id"], "ysolde-marr-2")
+        c = self.store()[1]
+        self.assertEqual(c["pdf"], "Ysolde Marr 2.pdf")
+        self.assertEqual(sorted(c["build"]["picture"]), ["full", "portrait", "token"])
+        self.assertEqual(c["extras"], self.store()[0]["extras"])
+        self.assertFalse(sailsheet.share_character("nobody")["ok"])
+
+    def test_restore_a_backup(self):
+        sailsheet.write_store('{"version": 1, "characters": [{"id": "a"}]}')
+        sailsheet.back_up()
+        sailsheet.write_store('{"version": 1, "characters": []}')
+        found = sailsheet.backups()
+        self.assertEqual(found[0]["characters"], 1)
+        self.assertTrue(sailsheet.restore_backup(found[0]["name"]))
+        self.assertEqual(json.loads(sailsheet.read_store())["characters"], [{"id": "a"}])
+        self.assertEqual(len(sailsheet.backups()), 2, "what was there is kept too")
+        self.assertFalse(sailsheet.restore_backup("../characters.json"))
 
     def test_write_store_refuses_non_lists(self):
         self.assertFalse(sailsheet.write_store("{}"))

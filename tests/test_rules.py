@@ -186,5 +186,120 @@ class Building(unittest.TestCase):
         self.assertEqual(rules.create([]), "")
 
 
+def fighter():
+    return {"id": "pell", "name": "Pell", "className": "Fighter", "level": 4, "sheetLevel": 4, "rules": "2024", "pdf": "",
+            "hp": {"max": 36, "current": 30, "temp": 0},
+            "build": {"abilities": {"str": 16, "dex": 14, "con": 14}, "saves": ["str", "con"], "skills": ["athletics"]},
+            "equipment": {"weapons": [{"name": "Longsword", "magic": 0}]}}
+
+
+class Editing(unittest.TestCase):
+    def edit(self, c, action, *args):
+        r = rules.edit(json.dumps(c), action, *args)
+        return r["character"] if r["ok"] else r["error"]
+
+    def test_armor_and_shield_change_the_numbers(self):
+        c = self.edit(fighter(), "add_equipment", {"kind": "armor", "name": "chain mail"})
+        self.assertEqual(c["equipment"]["armor"], {"name": "Chain Mail", "magic": 0})
+        self.assertEqual((c["extras"]["app"]["ac"], c["stats"]["ac"]), (16, 16))
+        c = self.edit(c, "add_equipment", {"kind": "shield"})
+        self.assertEqual(c["extras"]["app"]["ac"], 18)
+        self.assertEqual(self.edit(c, "add_equipment", {"kind": "shield"}), "", "one shield")
+        c = self.edit(c, "change_equipment", "armor", 0, "magic", 1)
+        self.assertEqual(c["extras"]["app"]["ac"], 19)
+        c = self.edit(c, "change_equipment", "shield", 0, "remove")
+        self.assertEqual(c["extras"]["app"]["ac"], 17)
+        c = self.edit(c, "change_bonus", "ac", 2)
+        self.assertEqual(c["extras"]["app"]["ac"], 19)
+
+    def test_weapons(self):
+        c = self.edit(fighter(), "add_equipment", {"kind": "weapon", "name": "Longsword"})
+        self.assertEqual(c["equipment"]["weapons"], [{"name": "Longsword", "magic": 0, "qty": 2}])
+        c = self.edit(c, "change_equipment", "weapon", 0, "magic", 2)
+        self.assertEqual(c["extras"]["app"]["weapons"][0]["name"], "Longsword +2")
+        self.assertEqual(c["extras"]["app"]["weapons"][0]["atk"], 3 + 2 + 2)
+        c = self.edit(c, "change_equipment", "weapon", 0, "proficient")
+        self.assertEqual(c["extras"]["app"]["weapons"][0]["atk"], 3 + 2)
+        c = self.edit(c, "change_equipment", "weapon", 0, "mastery")
+        self.assertEqual(c["build"]["masteries"], [{"weapon": "Longsword", "mastery": "Sap"}])
+        c = self.edit(c, "change_equipment", "weapon", 0, "remove")
+        c = self.edit(c, "change_equipment", "weapon", 0, "remove")
+        self.assertEqual(c["equipment"]["weapons"], [])
+        self.assertEqual(c["equipment"]["dropped"], ["Longsword"])
+        self.assertEqual(self.edit(c, "add_equipment", {"kind": "weapon", "name": "Laser Sword"}), "")
+        own = self.edit(c, "add_equipment", {"kind": "weapon", "name": "Hook", "custom": {"damage": "1D6", "type": "Piercing",
+                                                                                         "properties": ["light"]}})
+        self.assertEqual(own["equipment"]["weapons"][0]["custom"]["damage"], "1d6")
+        back = self.edit(c, "add_equipment", {"kind": "weapon", "name": "longsword"})
+        self.assertNotIn("dropped", back["equipment"], "carried again")
+        self.assertEqual(self.edit(c, "add_equipment", {"kind": "weapon", "name": "Hook", "custom": {"damage": "lots"}}), "damage")
+
+    def test_magic_items_and_attunement(self):
+        c = fighter()
+        for name in ("Cloak of Protection", "Ring of Protection", "Amulet of Health", "Belt of Giant Strength"):
+            c = self.edit(c, "add_equipment", {"kind": "magic", "name": name})
+        self.assertEqual(c["extras"]["app"]["ac"], 12, "not attuned yet")
+        for n in range(3):
+            c = self.edit(c, "change_equipment", "magic", n, "attune")
+        self.assertEqual(c["extras"]["app"]["ac"], 14)
+        self.assertEqual(c["extras"]["app"]["abilities"]["con"]["score"], 19)
+        self.assertEqual(self.edit(c, "change_equipment", "magic", 3, "attune"), "attunement-full")
+        wiki = self.edit(c, "add_equipment", {"kind": "magic", "name": "Odd Charm", "wiki": {
+            "attunement": False, "effect": {"ac": 9}, "url": "https://example.com/x", "rarity": "rare"}})
+        item = wiki["equipment"]["magic"][-1]
+        self.assertEqual((item["effect"], item["rarity"], "url" in item), ({"ac": 3}, "rare", False))
+
+    def test_bonuses_feats_and_proficiencies(self):
+        c = self.edit(fighter(), "change_bonus", "initiative", 2)
+        self.assertEqual(c["extras"]["bonuses"], {"initiative": 2})
+        c = self.edit(c, "change_bonus", "speed", 2)
+        self.assertEqual(c["extras"]["bonuses"]["speed"], 10)
+        c = self.edit(c, "change_bonus", "hp", 3)
+        self.assertEqual(c["hp"], {"max": 39, "current": 33, "temp": 0})
+        c = self.edit(c, "add_extra", {"kind": "feat", "name": "Tough"})
+        self.assertEqual(c["hp"]["max"], 39 + 8, "Tough: 2 a level")
+        c = self.edit(c, "remove_extra", "feat", 0)
+        self.assertEqual(c["hp"]["max"], 39)
+        c = self.edit(c, "add_extra", {"kind": "skill", "name": "stealth"})
+        self.assertEqual(c["extras"]["app"]["skills"]["stealth"]["value"], 2 + 2)
+        self.assertEqual(self.edit(c, "add_extra", {"kind": "skill", "name": "stealth"}), "exists")
+        self.assertEqual(self.edit(c, "add_extra", {"kind": "skill", "name": "flying"}), "")
+        c = self.edit(c, "add_extra", {"kind": "language", "name": "Elvish"})
+        c = self.edit(c, "remove_extra", "skill", 0)
+        self.assertEqual(c["extras"]["profs"], [{"type": "language", "name": "Elvish"}])
+
+    def test_styles_traits_resources_spells(self):
+        c = self.edit(fighter(), "toggle_style", "Dueling")
+        self.assertEqual(c["extras"]["app"]["weapons"][0]["damage"], "1d8+5 slashing")
+        self.assertEqual(c["build"]["styles"], ["Dueling"])
+        c = self.edit(c, "toggle_style", "Dueling")
+        self.assertEqual(c["build"]["styles"], [])
+        c = self.edit(c, "save_feature", -1, {"name": "Lucky", "uses": "3 a day", "text": "Reroll.\n\n\n\nAgain."})
+        self.assertEqual(c["extras"]["traits"], [{"name": "Lucky", "text": "Reroll.\n\nAgain.", "uses": "3 a day"}])
+        c = self.edit(c, "save_feature", 0, {"name": "Lucky", "text": "Better"})
+        self.assertEqual(c["extras"]["traits"][0]["text"], "Better")
+        self.assertEqual(self.edit(c, "add_resource", "Second Wind", 0, ""), "exists")
+        self.assertEqual(self.edit(c, "add_resource", "Luck", 0, ""), "max")
+        c = self.edit(c, "add_resource", "Luck", 3, "short")
+        c = self.edit(c, "add_resource", "rage", 0, "")
+        self.assertEqual(c["extras"]["table"]["custom"], [{"name": "Luck", "max": 3, "recharge": "short"}, {"name": "Rage"}])
+        self.assertEqual(rules.resource_for(json.dumps(c), "rage")["max"], 3)
+        c = self.edit(c, "remove_resource", "Luck")
+        self.assertEqual(c["extras"]["table"]["custom"], [{"name": "Rage"}])
+        c = self.edit(c, "add_spell", {"name": "Shield", "level": 1, "classes": ["Wizard"], "school": "Abjuration"})
+        self.assertEqual(self.edit(c, "add_spell", {"name": "shield"}), "exists")
+        c["extras"]["spellbook"]["prepared"] = ["Shield"]
+        c = self.edit(c, "remove_spell", 0)
+        self.assertEqual(c["extras"]["spellbook"], {"own": [], "prepared": []})
+
+    def test_a_sheet_keeps_its_own_stats(self):
+        c = fighter()
+        c["pdf"] = "Pell.pdf"
+        c["stats"] = {"ac": 99}
+        c = self.edit(c, "change_bonus", "attack", 1)
+        self.assertEqual(c["stats"], {"ac": 99})
+        self.assertEqual(self.edit(c, "change_bonus", "hp", 1), "", "a sheet's maximum is the sheet's")
+
+
 if __name__ == "__main__":
     unittest.main()

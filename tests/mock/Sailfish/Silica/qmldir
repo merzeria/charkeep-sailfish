@@ -39,3 +39,4 @@ ComboBox 1.0 ComboBox.qml
 Slider 1.0 Slider.qml
 ValueButton 1.0 ValueButton.qml
 SearchField 1.0 SearchField.qml
+TextArea 1.0 TextArea.qml

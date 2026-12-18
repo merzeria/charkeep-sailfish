@@ -2,14 +2,17 @@
 
 Omasheet at the table, on a Sailfish OS phone: a D&D 5e character's hit
 points, rolls for every number on the sheet, attacks, resources, hit dice,
-rests, death saves and a dice tray; spells and slots, conditions, features,
-equipment, guns and weapon mastery; a party page with initiative, monsters
+rests, death saves and a dice tray; spells and slots (and spells of one's
+own), conditions, features, equipment (armor, weapons, magic items and
+attunement, gear), bonuses, feats, proficiencies, traits and resources of
+one's own, guns and weapon mastery; a rules reference; a party page with initiative, monsters
 and their stat blocks, concentration and group rolls; a session log; a
 character builder (species, background, ability scores, skills, fighting
 style, equipment and spells, for the 2014 or 2024 rules); XP and level-ups
 with the Omasheet app's steps (class or a new one, hit points, ability
 increase or feat, subclass, weapon mastery, spells), written to the sheet;
-and syncing with Omasheet on the computer over Wi-Fi.
+syncing with Omasheet on the computer over Wi-Fi; sharing a character as an
+`.omasheet` file; and putting a backup of the list back.
 
 Characters come from a character sheet PDF (D&D Beyond's export, or any
 fillable 5e sheet), read by the [Omasheet](https://github.com/merzeria/omasheet)

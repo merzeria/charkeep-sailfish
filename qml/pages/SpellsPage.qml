@@ -41,6 +41,41 @@ Page {
                || prepared.indexOf(s.name.toLowerCase()) >= 0
     }
 
+    // The class's spell list from the wiki (a fighter or rogue who casts
+    // uses the wizard's), to add a spell from.
+    property bool listLoading: false
+    function spellList() {
+        var sub = c && c.subclass && c.subclass.name || ""
+        if (/eldritch knight|arcane trickster/i.test(sub)) return "wizard"
+        return String(c && c.className || "").toLowerCase().replace(/[^a-z].*$/, "")
+    }
+    function added(text) {
+        return function(error) {
+            if (error === "exists") Store.notify(qsTr("Already in the spellbook"), "")
+            else if (error === "") Store.notify(text, "")
+        }
+    }
+    function addSpell() {
+        var rules = Chars.rulesOf(c)
+        listLoading = true
+        Store.py.call("sailsheet.sheet", ["spells", spellList(), "--rules", rules], function(r) {
+            listLoading = false
+            var list = r && r.ok ? r.spells || [] : []
+            if (list.length === 0) {
+                Store.notify(qsTr("No spell list to add from"), qsTr("Add a spell of your own instead."))
+                return
+            }
+            var items = list.map(function(sp) {
+                return { key: sp.name, title: sp.name, spell: sp,
+                         detail: (sp.level === 0 ? qsTr("Cantrip") : qsTr("Level %1").arg(sp.level)) + (sp.school ? " · " + sp.school : "") }
+            })
+            var p = pageStack.push(Qt.resolvedUrl("PickPage.qml"), { title: qsTr("Add a spell"), items: items })
+            p.picked.connect(function(it) {
+                Store.edit(page.characterId, "add_spell", [it.spell], page.added(qsTr("%1 added").arg(it.spell.name)))
+            })
+        })
+    }
+
     function levelTitle(level) {
         return level === 0 ? qsTr("Cantrips") : level > 0 ? qsTr("Level %1").arg(level) : qsTr("Level not known")
     }
@@ -67,8 +102,11 @@ Page {
         contentHeight: column.height + Theme.paddingLarge
 
         PullDownMenu {
-            visible: page.prepares
+            busy: page.listLoading
+            MenuItem { text: qsTr("A spell of your own"); onClicked: pageStack.push(ownSpellDialog) }
+            MenuItem { text: qsTr("Add a spell"); onClicked: page.addSpell() }
             MenuItem {
+                visible: page.prepares
                 text: page.onlyPrepared ? qsTr("Show every spell") : qsTr("Show only prepared spells")
                 onClicked: page.onlyPrepared = !page.onlyPrepared
             }
@@ -223,5 +261,31 @@ Page {
         anchors.centerIn: parent
         size: BusyIndicatorSize.Large
         running: !!page.entry && page.entry.loading
+    }
+
+    Component {
+        id: ownSpellDialog
+        Dialog {
+            id: ownSpell
+            property int level: 1
+            canAccept: ownName.text.trim() !== ""
+            onAccepted: Store.edit(page.characterId, "add_spell", [{ name: ownName.text, level: level }], page.added(qsTr("%1 added").arg(ownName.text.trim())))
+            Column {
+                width: parent.width
+                DialogHeader { title: qsTr("A spell of your own") }
+                TextField { id: ownName; width: parent.width; label: qsTr("Name"); placeholderText: label }
+                ComboBox {
+                    width: parent.width
+                    label: qsTr("Level")
+                    currentIndex: ownSpell.level
+                    menu: ContextMenu {
+                        Repeater {
+                            model: 10
+                            MenuItem { text: index === 0 ? qsTr("Cantrip") : String(index); onClicked: ownSpell.level = index }
+                        }
+                    }
+                }
+            }
+        }
     }
 }

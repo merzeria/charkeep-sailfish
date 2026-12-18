@@ -97,7 +97,7 @@ Item {
             check(!!field, "HP field")
             field.text = "2"
             field.enterClicked()
-            check(p.c.hp.current === 3 && field.text === "", "HP field applies on Enter")
+            check(p.c.hp.current === 3 && field.text === "", "HP field applies on Enter: " + JSON.stringify(p.c.hp) + " [" + field.text + "]")
             check(MockState.cover.c && MockState.cover.c.id === "ysolde-marr", "cover shows the character")
 
             // Guns: four shots, then empty until reloaded; a 1 misfires.
@@ -576,9 +576,42 @@ Item {
             var r = Store.rawOf("hollis-aesk")
             check(r.sheetLevel === 2 && r.hp.max === 14 + 6 + 1 + 3, "level 2 hit points: " + JSON.stringify(r.hp))
             check(r.extras.app.level === 2 && r.extras.app.ac === 17, "the numbers worked out here, for level 2: " + JSON.stringify(r.extras.app).slice(0, 200))
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/ExtrasPage.qml"), { characterId: "hollis-aesk" })
+            check(!!page().c, "bonuses page opens")
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/EquipmentPage.qml"), { characterId: "hollis-aesk" })
+            check(!!page().c, "equipment page opens")
+            page().edit("add_equipment", [{ kind: "shield" }])
+            page().edit("add_equipment", [{ kind: "magic", name: "Cloak of Protection" }])
+            page().edit("change_equipment", ["magic", 0, "attune"])
+        })
+        after(function() { return !Store.editing && Store.edits.length === 0 && Store.rawOf("hollis-aesk").extras.app.ac === 20 }, function() {
+            check(page().e.magic[0].attuned === true, "attuned")
+            check(Chars.statsOf(Store.character("hollis-aesk")).ac === 20, "shield and cloak count at once")
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/SpellsPage.qml"), { characterId: "hollis-aesk" })
+            Store.edit("hollis-aesk", "add_spell", [{ name: "Shield", level: 1 }])
+        })
+        after(function() { return page().spells && page().spells.length === 1 }, function() {
+            check(page().spells[0].name === "Shield" && page().spells[0].own, "a spell of their own")
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/ReferencePage.qml"))
+            check(page().sections.length > 3 && page().sections[0].title === "Conditions", "rules reference: " + page().sections.length)
+            page().search = "prone"
+            check(page().sections[0].rows.map(function(r) { return r.name }).join() === "Prone,Unconscious", "searched: " + JSON.stringify(page().sections).slice(0, 120))
+            MockState.stack.pop()
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/BackupsPage.qml"))
+        })
+        after(function() { return page().looked }, function() {
+            check(page().list.length > 0, "backups listed")
+            MockState.stack.pop()
+            Store.py.call("sailsheet.share_character", ["hollis-aesk"], function(r) { shared = r })
+        })
+        after(function() { return !!shared }, function() {
+            check(shared.ok && /Hollis Æsk\.omasheet$/.test(shared.path), "shared: " + JSON.stringify(shared))
             check(page().doneText.indexOf("computer") < 0, "no waiting for the computer: " + page().doneText)
             var res = Store.characters.filter(function(x) { return x.id === "hollis-aesk" })[0]
-            check(Chars.statsOf(res).ac === 17, "rolls with them")
+            check(Chars.statsOf(res).ac === 20, "rolls with them")
             MockState.stack.pop()
             Store.remove("hollis-aesk")
             console.log("SMOKE OK")
@@ -591,6 +624,7 @@ Item {
     property bool quietDone: false
     property bool logSaved: false
     property int logCount: 0
+    property var shared: null
 
     Timer {
         interval: 50; repeat: true; running: true

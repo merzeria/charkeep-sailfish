@@ -192,6 +192,49 @@ Item {
         return c.id
     }
 
+    // A change as the Omasheet app makes it (rules.edit: equipment, bonuses,
+    // feats, proficiencies, traits, styles, resources, spells), with the
+    // numbers worked out again. One at a time, each on the character as the
+    // last left it; then(error) with "" when it was made.
+    // The app's rules.json lists: weapons, armor, gear, magic items, styles,
+    // feats, masteries, conditions and the reference.
+    property var ruleLists: ({})
+    property var edits: []
+    property bool editing: false
+    function edit(id, action, args, then) {
+        edits = edits.concat([{ id: id, action: action, args: args || [], then: then }])
+        nextEdit()
+    }
+    function nextEdit() {
+        if (editing || edits.length === 0) return
+        var job = edits[0]
+        edits = edits.slice(1)
+        var r = rawOf(job.id)
+        if (!r) { if (job.then) job.then("gone"); nextEdit(); return }
+        editing = true
+        py.call("rules.edit", [JSON.stringify(r), job.action].concat(job.args), function(res) {
+            editing = false
+            var error = res && res.ok ? "" : res ? (res.error || "unchanged") : "failed"
+            if (error === "") {
+                for (var i = 0; i < raw.characters.length; i++)
+                    if (raw.characters[i] && raw.characters[i].id === job.id) raw.characters[i] = res.character
+                adopt(JSON.stringify(raw))
+                coverId = job.id
+                save()
+            }
+            if (job.then) job.then(error)
+            nextEdit()
+        })
+    }
+
+    // What the app's rules make of a character (rules.derive): AC and its
+    // parts, carrying, warnings, styles, resources; then(derived).
+    function derive(id, then) {
+        var r = rawOf(id)
+        if (!r) return
+        py.call("rules.sheet_view", [JSON.stringify(r)], function(d) { try { then(d || {}) } catch (e) {} })
+    }
+
     // The numbers to roll with (extras.app) worked out again by the
     // Omasheet app's rules (python/rules.py), as the app does whenever it
     // saves a character: after a level-up here, they're right at once.
@@ -453,7 +496,9 @@ Item {
         id: py
         Component.onCompleted: {
             addImportPath(Qt.resolvedUrl("../../python"))
-            importModule("rules", function() {})
+            importModule("rules", function() {
+                py.call("rules.catalog_lists", [], function(r) { store.ruleLists = r || {} })
+            })
             importModule("sailsheet", function() {
                 py.call("sailsheet.folder", [], function(f) {
                     store.folder = f

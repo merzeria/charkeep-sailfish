@@ -105,13 +105,58 @@ def back_up():
         return ""
     directory = os.path.join(folder(), BACKUPS)
     os.makedirs(directory, exist_ok=True)
-    name = datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S") + ".json"
-    target = os.path.join(directory, name)
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d %H.%M.%S")
+    target = os.path.join(directory, stamp + ".json")
+    # Two in the same second (a restore's own backup) each keep their own.
+    for n in range(2, 100):
+        if not os.path.exists(target):
+            break
+        target = os.path.join(directory, "%s (%d).json" % (stamp, n))
     shutil.copyfile(store_path(), target)
     kept = sorted(f for f in os.listdir(directory) if f.endswith(".json"))
     for old in kept[:-KEEP_BACKUPS]:
         os.unlink(os.path.join(directory, old))
     return target
+
+
+def backups():
+    """The copies of the list kept in backups/, newest first:
+    [{name, when, characters}]."""
+    directory = os.path.join(folder(), BACKUPS)
+    out = []
+    try:
+        names = sorted((f for f in os.listdir(directory) if f.endswith(".json")), reverse=True)
+    except OSError:
+        return out
+    for name in names:
+        count = 0
+        try:
+            with open(os.path.join(directory, name), encoding="utf-8") as f:
+                data = json.load(f)
+            count = len(data.get("characters") or []) if isinstance(data, dict) else 0
+        except (OSError, ValueError):
+            continue
+        out.append({"name": name, "when": name[:19].replace(".", ":"), "characters": count})
+    return out
+
+
+def restore_backup(name):
+    """Puts a backup back as the list, keeping what's there now as a backup
+    first, so a restore can be undone: True when done."""
+    if not re.match(r"^[\w .:()-]{1,60}\.json$", name or "") or "/" in name or ".." in name:
+        return False
+    source = os.path.join(folder(), BACKUPS, name)
+    try:
+        with open(source, encoding="utf-8") as f:
+            text = f.read()
+        data = json.loads(text)
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict) or not isinstance(data.get("characters"), list):
+        return False
+    back_up()
+    write_whole(store_path(), text.encode("utf-8"))
+    return True
 
 
 # ---------------------------------------------------------------- shared files
@@ -166,14 +211,9 @@ def clean_text(value, limit):
 
 
 def make_id(name, taken):
-    """Characters.js makeId."""
-    base = re.sub(r"[^a-z0-9]+", "-", clean_text(name, 40).lower()).strip("-") or "character"
-    base = base[:32]
-    ident, n = base, 2
-    while ident in taken:
-        ident = "%s-%d" % (base, n)
-        n += 1
-    return ident
+    """The app's id for a name: Bjørn Ærø is bjoern-aeroe (rules.make_id)."""
+    import rules
+    return rules.make_id(clean_text(name, 40), taken)
 
 
 def file_base(name, fallback):
@@ -295,6 +335,64 @@ def import_shared(path):
     characters.append(c)
     write_whole(store_path(), json.dumps(store, indent=2, ensure_ascii=False).encode("utf-8"))
     return {"ok": True, "id": c["id"], "name": name}
+
+
+def share_character(ident):
+    """The character as one .omasheet file to give someone, as the app's
+    Share this character makes it: the character, its pictures and its PDF
+    sheet, beside the list. {ok, path, sheet, pictures} or {ok: false, error}."""
+    try:
+        store = json.loads(read_store() or "{}")
+    except ValueError:
+        return {"ok": False, "error": "store"}
+    found = [x for x in (store.get("characters") or []) if isinstance(x, dict) and x.get("id") == ident]
+    if not found:
+        return {"ok": False, "error": "gone"}
+    c = json.loads(json.dumps(found[0]))
+    files = {}
+    pdf = c.get("pdf") or ""
+    if pdf:
+        sheet = pdf if os.path.isabs(pdf) else os.path.join(folder(), pdf)
+        try:
+            if os.path.isfile(sheet) and not os.path.islink(sheet) and os.path.getsize(sheet) <= MAX_SHEET:
+                with open(sheet, "rb") as f:
+                    data = f.read()
+                if data.startswith(b"%PDF-"):
+                    files["sheet"] = {"name": os.path.basename(sheet), "data": base64.b64encode(data).decode("ascii")}
+        except OSError:
+            pass
+    build = c.get("build") if isinstance(c.get("build"), dict) else {}
+    picture = build.get("picture") if isinstance(build.get("picture"), dict) else {}
+    for kind in KINDS:
+        stored = picture.pop(kind, None)
+        if not isinstance(stored, str) or not stored.startswith("pictures/") or ".." in stored:
+            continue
+        path = os.path.join(folder(), stored)
+        ext = stored.rsplit(".", 1)[-1].lower()
+        try:
+            if os.path.isfile(path) and not os.path.islink(path) and os.path.getsize(path) <= MAX_PICTURE:
+                with open(path, "rb") as f:
+                    data = f.read()
+                if picture_is(data, ext):
+                    files[kind] = {"ext": ext, "data": base64.b64encode(data).decode("ascii")}
+        except OSError:
+            pass
+    if picture:
+        build["picture"] = picture
+    else:
+        build.pop("picture", None)
+    c["build"] = build
+    c.pop("id", None)
+    c.pop("pdf", None)
+    doc = {"omasheet": "character", "version": 1, "character": c, "files": files}
+    target = free_path(folder(), file_base(c.get("name") or "", "Character"), ".omasheet")
+    try:
+        os.makedirs(folder(), exist_ok=True)
+        write_whole(target, json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
+    except OSError:
+        return {"ok": False, "error": "no-folder"}
+    return {"ok": True, "path": target, "sheet": "sheet" in files,
+            "pictures": "portrait" in files or "full" in files}
 
 
 def remove_files(character_json):

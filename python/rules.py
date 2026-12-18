@@ -1973,3 +1973,478 @@ def create(taken):
     """Makes the drafted character: its JSON for the list, or ""."""
     made = builder.create([s(t) for t in a(taken)])
     return json.dumps(made) if made else ""
+
+
+# ---------------------------------------------------------------- changes, as the app makes them
+
+MAX_WEAPONS, MAX_ITEMS, MAX_MAGIC, MAX_EXTRAS, MAX_OWN_SPELLS = 30, 200, 50, 100, 60
+BONUS_KEYS = ["initiative", "speed", "attack", "damage", "saves", "spellDc", "spellAttack", "passive"]
+PROF_TYPES = ["skill", "expertise", "save", "armor", "weapon", "tool", "language"]
+SKILLS = [k for k, _ in SKILL_ABILITY]
+
+
+def _custom_weapon(raw):
+    """customWeapon in the app's equipment.cpp: a weapon of one's own."""
+    raw = o(raw)
+    damage = s(raw.get("damage")).strip().lower()
+    if not re.match(r"^(\d{1,2}d\d{1,3}|\d{1,3})$", damage):
+        return {}
+    props = []
+    for p in a(raw.get("properties")):
+        text = clean_text(to_s(p), 30).lower()
+        if text and len(props) < 8:
+            props.append(text)
+    return {"damage": damage, "type": clean_text(raw.get("type"), 20).lower(), "ranged": b(raw.get("ranged")),
+            "category": "simple" if s(raw.get("category")) == "simple" else "martial", "properties": props,
+            "weight": clamp(f(raw.get("weight")), 0.0, 100.0)}
+
+
+def _toughness(c, feat, sign):
+    """The hit points a feat such as Tough adds at the character's level."""
+    if s(c.get("pdf")):
+        return
+    per = hp_per_level_of_feat(feat, rules_of(c))
+    hp = dict(o(c.get("hp")))
+    if per == 0 or i(hp.get("max")) <= 0:
+        return
+    change = sign * per * level_of(c)
+    hp["max"] = max(1, i(hp.get("max")) + change)
+    hp["current"] = clamp(i(hp.get("current")) + change, 0, hp["max"])
+    c["hp"] = hp
+
+
+def _equipment_change(c, e, action, args):
+    """The app's addEquipment, changeEquipment, changeAcBonus, toggleStyle,
+    changeBonus, addExtra, removeExtra and saveFeature, on c and its
+    equipment e: True when something changed, or an error's name."""
+    if action == "add_equipment":
+        entry = o(args[0])
+        kind = s(entry.get("kind"))
+        name = clean_text(entry.get("name"))
+        if not name and kind != "shield":
+            return False
+        if kind == "weapon":
+            lst = a(e.get("weapons"))
+            if len(lst) >= MAX_WEAPONS:
+                return "full"
+            held = {"name": name, "magic": clamp(i(entry.get("magic")), 0, 3)}
+            dropped = [v for v in a(e.get("dropped")) if not same(v, name)]
+            if dropped:
+                e["dropped"] = dropped
+            else:
+                e.pop("dropped", None)
+            if "custom" not in entry and held["magic"] == 0:
+                for n, other in enumerate(lst):
+                    other = o(other)
+                    if same(other.get("name"), name) and i(other.get("magic")) == 0 and "custom" not in other:
+                        other = dict(other)
+                        other["qty"] = min(99, i(other.get("qty"), 1) + 1)
+                        lst[n] = other
+                        e["weapons"] = lst
+                        return True
+            if "custom" in entry:
+                custom = _custom_weapon(entry.get("custom"))
+                if not custom:
+                    return "damage"
+                held["custom"] = custom
+            elif not weapon(name, rules_of(c)):
+                return False
+            e["weapons"] = lst + [held]
+            return True
+        if kind == "armor":
+            known = armor(name)
+            if not known:
+                return False
+            e["armor"] = {"name": known.get("name"), "magic": 0}
+            return True
+        if kind == "shield":
+            if isinstance(e.get("shield"), dict):
+                return False
+            e["shield"] = {"magic": 0}
+            return True
+        if kind == "magic":
+            lst = a(e.get("magic"))
+            if len(lst) >= MAX_MAGIC:
+                return "full"
+            known = magic_item(name)
+            item = {"name": s(known.get("name")) if known else name, "attuned": False}
+            if not known and "wiki" in entry:
+                wiki = o(entry.get("wiki"))
+                item["attunement"] = b(wiki.get("attunement"))
+                item["effect"] = checked_effect(o(wiki.get("effect")))
+                url = s(wiki.get("url"))
+                if (url.startswith("https://dnd-5e.fandom.com/wiki/") or url.startswith("https://dnd2024.wikidot.com/magic-item:")) \
+                        and len(url) < 300:
+                    item["url"] = url
+                rarity = s(wiki.get("rarity"))
+                if len(rarity) < 20:
+                    item["rarity"] = rarity
+            e["magic"] = lst + [item]
+            return True
+        lst = a(e.get("items"))
+        qty = clamp(i(entry.get("qty")) if i(entry.get("qty")) > 0 else 1, 1, 9999)
+        for n, item in enumerate(lst):
+            item = o(item)
+            if same(item.get("name"), name):
+                item = dict(item)
+                item["qty"] = min(9999, i(item.get("qty")) + qty)
+                lst[n] = item
+                e["items"] = lst
+                return True
+        if len(lst) >= MAX_ITEMS:
+            return "full"
+        known = gear(name)
+        weight = f(entry.get("weight")) if "weight" in entry else f(known.get("weight"))
+        e["items"] = lst + [{"name": s(known.get("name")) if known else name, "qty": qty,
+                             "weight": clamp(weight, 0.0, 1000.0)}]
+        return True
+
+    if action == "change_equipment":
+        kind, index, what = s(args[0]), i(args[1], -1), s(args[2])
+        amount = i(args[3]) if len(args) > 3 else 0
+        if kind in ("armor", "shield"):
+            if not isinstance(e.get(kind), dict):
+                return False
+            if what == "remove":
+                e.pop(kind, None)
+                return True
+            if what != "magic":
+                return False
+            worn = dict(e[kind])
+            magic = clamp(i(worn.get("magic")) + amount, 0, 3)
+            if magic == i(worn.get("magic")):
+                return False
+            worn["magic"] = magic
+            e[kind] = worn
+            return True
+        list_name = {"weapon": "weapons", "item": "items", "magic": "magic"}.get(kind)
+        if not list_name:
+            return False
+        lst = a(e.get(list_name))
+        if index < 0 or index >= len(lst):
+            return False
+        entry = dict(o(lst[index]))
+        if what == "remove" and kind == "weapon" and i(entry.get("qty"), 1) > 1:
+            entry["qty"] = i(entry.get("qty")) - 1
+            lst[index] = entry
+        elif what == "remove":
+            del lst[index]
+            if kind == "weapon":
+                dropped = list(a(e.get("dropped")))
+                name = s(entry.get("name"))
+                if name and not any(same(v, name) for v in dropped):
+                    dropped.append(name)
+                    e["dropped"] = dropped[-30:]
+        elif kind == "weapon" and what == "magic":
+            magic = clamp(i(entry.get("magic")) + amount, 0, 3)
+            if magic == i(entry.get("magic")):
+                return False
+            entry["magic"] = magic
+            lst[index] = entry
+        elif kind == "weapon" and what == "mastery":
+            if rules_of(c) != "2024":
+                return False
+            name = s(entry.get("name"))
+            build = dict(o(c.get("build")))
+            chosen = [m for m in a(build.get("masteries")) if not same(o(m).get("weapon"), name)]
+            if len(chosen) == len(a(build.get("masteries"))):
+                mastery = s(weapon(name, "2024").get("mastery"))
+                if not mastery or len(chosen) >= 12:
+                    return False
+                chosen.append({"weapon": name, "mastery": mastery})
+            if chosen:
+                build["masteries"] = chosen
+            else:
+                build.pop("masteries", None)
+            c["build"] = build
+            return True
+        elif kind == "weapon" and what == "proficient":
+            data = o(entry.get("custom")) or weapon(s(entry.get("name")), rules_of(c))
+            now = entry["proficient"] if isinstance(entry.get("proficient"), bool) else proficient_with(c, data)
+            if (not now) == proficient_with(c, data):
+                entry.pop("proficient", None)
+            else:
+                entry["proficient"] = not now
+            lst[index] = entry
+        elif kind == "item" and what == "qty":
+            qty = i(entry.get("qty")) + amount
+            if qty <= 0:
+                del lst[index]
+            else:
+                entry["qty"] = min(9999, qty)
+                lst[index] = entry
+        elif kind == "magic" and what == "attune":
+            on = not b(entry.get("attuned"))
+            if on and sum(1 for v in lst if b(o(v).get("attuned"))) >= 3:
+                return "attunement-full"
+            entry["attuned"] = on
+            lst[index] = entry
+        else:
+            return False
+        e[list_name] = lst
+        return True
+
+    if action == "toggle_style":
+        name = s(args[0])
+        if not any(s(o(v).get("name")) == name for v in a(rules().get("styles"))):
+            return False
+        build = dict(o(c.get("build")))
+        styles = list(a(build.get("styles")))
+        styles = [x for x in styles if x != name] if name in styles else styles + [name]
+        build["styles"] = styles
+        c["build"] = build
+        return True
+
+    if action == "change_bonus":
+        key, amount = s(args[0]), i(args[1])
+        if key == "ac":
+            now = clamp(i(e.get("acBonus")) + amount, -5, 10)
+            if now == i(e.get("acBonus")):
+                return False
+            e["acBonus"] = now
+            return True
+        if key == "hp":
+            if s(c.get("pdf")):
+                return False
+            hp = dict(o(c.get("hp")))
+            most = i(hp.get("max"))
+            now = clamp(most + amount, 1, 999)
+            if most <= 0 or now == most:
+                return False
+            hp["max"] = now
+            hp["current"] = clamp(i(hp.get("current")) + now - most, 0, now)
+            c["hp"] = hp
+            return True
+        if key not in BONUS_KEYS:
+            return False
+        extras = dict(o(c.get("extras")))
+        bonuses = dict(o(extras.get("bonuses")))
+        step = 5 if key == "speed" else 1
+        low, high = (-60, 120) if key == "speed" else (-20, 20)
+        now = clamp(i(bonuses.get(key)) + amount * step, low, high)
+        if now == i(bonuses.get(key)):
+            return False
+        if now == 0:
+            bonuses.pop(key, None)
+        else:
+            bonuses[key] = now
+        extras["bonuses"] = bonuses
+        c["extras"] = extras
+        return True
+
+    if action == "add_extra":
+        entry = o(args[0])
+        kind = s(entry.get("kind"))
+        name = simplified(s(entry.get("name")).replace("\0", ""))[:200 if kind == "trait" else 60 if kind == "feat" else 80]
+        if not name:
+            return False
+        if kind in ("skill", "expertise") and name not in SKILLS:
+            return False
+        if kind == "save" and name not in ABILITIES:
+            return False
+        if kind == "armor":
+            name = name.lower()
+            if name not in ("light", "medium", "heavy", "shields"):
+                return False
+        if kind == "feat":
+            feats = list(a(c.get("feats")))
+            if len(feats) >= 40 or name in feats:
+                return False
+            c["feats"] = feats + [name]
+            _toughness(c, name, 1)
+            return True
+        extras = dict(o(c.get("extras")))
+        if kind == "trait":
+            traits = list(a(extras.get("traits")))
+            if len(traits) >= MAX_EXTRAS:
+                return "full"
+            if any(same(s(o(v).get("name")) if isinstance(v, dict) else to_s(v), name) for v in traits):
+                return "exists"
+            extras["traits"] = traits + [name]
+        elif kind in PROF_TYPES:
+            profs = list(a(extras.get("profs")))
+            if len(profs) >= MAX_EXTRAS:
+                return "full"
+            if any(s(o(v).get("type")) == kind and same(o(v).get("name"), name) for v in profs):
+                return "exists"
+            extras["profs"] = profs + [{"type": kind, "name": name}]
+        else:
+            return False
+        c["extras"] = extras
+        return True
+
+    if action == "remove_extra":
+        kind, index = s(args[0]), i(args[1], -1)
+        if kind == "feat":
+            feats = list(a(c.get("feats")))
+            if 0 <= index < len(feats):
+                gone = feats.pop(index)
+                c["feats"] = feats
+                _toughness(c, s(o(gone).get("name")) if isinstance(gone, dict) else to_s(gone), -1)
+                return True
+            build = dict(o(c.get("build")))
+            more = list(a(build.get("feats")))
+            at = index - len(feats)
+            if at < 0 or at >= len(more):
+                return False
+            gone = to_s(more.pop(at))
+            build["feats"] = more
+            c["build"] = build
+            _toughness(c, gone, -1)
+            return True
+        extras = dict(o(c.get("extras")))
+        key = "traits" if kind == "trait" else "profs"
+        lst = list(a(extras.get(key)))
+        if index < 0 or index >= len(lst):
+            return False
+        del lst[index]
+        extras[key] = lst
+        c["extras"] = extras
+        return True
+
+    if action == "save_feature":
+        index, feature = i(args[0], -1), o(args[1])
+        name = clean_text(feature.get("name"), 80)
+        if not name:
+            return "name"
+        text = re.sub(r"[\x00-\x09\x0b-\x1f\x7f]", " ", s(feature.get("text"))[:4000])
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()
+        entry = {"name": name, "text": text, "uses": clean_text(feature.get("uses"), 80)}
+        extras = dict(o(c.get("extras")))
+        traits = list(a(extras.get("traits")))
+        for n, v in enumerate(traits):
+            if n != index and same(s(o(v).get("name")) if isinstance(v, dict) else to_s(v), name):
+                return "exists"
+        if 0 <= index < len(traits):
+            traits[index] = entry
+        else:
+            if len(traits) >= MAX_EXTRAS:
+                return "full"
+            traits.append(entry)
+        extras["traits"] = traits
+        c["extras"] = extras
+        return True
+
+    if action == "add_resource":
+        name, most, recharge = simplified(args[0])[:40], i(args[1]), s(args[2])
+        if not name:
+            return "name"
+        if any(same(r["name"], name) for r in derive(c)["resources"]):
+            return "exists"
+        known = known_resource(name, rules_of(c))
+        if not known and (most < 1 or most > 99):
+            return "max"
+        entry = {"name": s(known.get("name")) if known else name}
+        if not known:
+            entry["max"] = most
+            entry["recharge"] = recharge if recharge in ("short", "shortOne") else "long"
+        extras = dict(o(c.get("extras")))
+        table = dict(o(extras.get("table")))
+        custom = list(a(table.get("custom")))
+        if len(custom) >= 20:
+            return "full"
+        table["custom"] = custom + [entry]
+        extras["table"] = table
+        c["extras"] = extras
+        return True
+
+    if action == "remove_resource":
+        name = s(args[0])
+        extras = dict(o(c.get("extras")))
+        table = dict(o(extras.get("table")))
+        table["custom"] = [v for v in a(table.get("custom")) if not same(o(v).get("name"), name)]
+        used = dict(o(table.get("used")))
+        used.pop(name, None)
+        table["used"] = used
+        extras["table"] = table
+        c["extras"] = extras
+        return True
+
+    if action == "add_spell":
+        spell = o(args[0])
+        name = clean_text(spell.get("name"), 80)
+        if not name:
+            return "name"
+        extras = dict(o(c.get("extras")))
+        book = dict(o(extras.get("spellbook")))
+        own = list(a(book.get("own")))
+        if any(same(o(v).get("name"), name) for v in own):
+            return "exists"
+        if len(own) >= MAX_OWN_SPELLS:
+            return "full"
+        entry = {"name": name, "level": clamp(i(spell.get("level")), 0, 9)}
+        classes = [to_s(x) for x in a(spell.get("classes")) if to_s(x)]
+        if classes:
+            entry["class"] = clean_text(classes[0], 40)
+        for key in ("school", "time", "range", "duration", "components"):
+            value = clean_text(spell.get(key), 60)
+            if value:
+                entry[key] = value
+        book["own"] = own + [entry]
+        extras["spellbook"] = book
+        c["extras"] = extras
+        return True
+
+    if action == "remove_spell":
+        index = i(args[0], -1)
+        extras = dict(o(c.get("extras")))
+        book = dict(o(extras.get("spellbook")))
+        own = list(a(book.get("own")))
+        if index < 0 or index >= len(own):
+            return False
+        name = s(o(own.pop(index)).get("name"))
+        book["own"] = own
+        if "prepared" in book:
+            book["prepared"] = [v for v in a(book.get("prepared")) if not same(v, name)]
+        extras["spellbook"] = book
+        c["extras"] = extras
+        return True
+    return False
+
+
+def edit(character_json, action, *args):
+    """One change to a character, as the Omasheet app makes it, with the
+    numbers worked out again as its save does: {ok, character} or
+    {ok: false, error}, where error is "" when nothing changed."""
+    try:
+        c = json.loads(character_json)
+    except ValueError:
+        return {"ok": False, "error": "unreadable"}
+    if not isinstance(c, dict):
+        return {"ok": False, "error": "unreadable"}
+    e = dict(o(c.get("equipment")))
+    done = _equipment_change(c, e, action, list(args))
+    if done is not True:
+        return {"ok": False, "error": done if isinstance(done, str) else ""}
+    c["equipment"] = e
+    derived = derive(c)
+    if not s(c.get("pdf")):
+        c["stats"] = stats_from(derived)
+    extras = dict(o(c.get("extras")))
+    extras["app"] = for_plugin(derived)
+    c["extras"] = extras
+    return {"ok": True, "character": c}
+
+
+def resource_for(character_json, name):
+    """A resource the rules know (Rage, Ki), with its number at the
+    character's level: {name, max, recharge}, or {}."""
+    try:
+        c = json.loads(character_json)
+    except ValueError:
+        return {}
+    known = known_resource(simplified(name), rules_of(o(c)))
+    if not known:
+        return {}
+    r = dict(known)
+    r.pop("from", None)
+    mods = {k: v["mod"] for k, v in derive(o(c))["abilities"].items()}
+    return {"name": s(known.get("name")), "max": resource_max(r, level_of(o(c)), mods), "recharge": s(known.get("recharge"))}
+
+
+def catalog_lists():
+    """The rules' weapons, armor, gear, magic items, styles, feats and
+    masteries, for the pages that add them."""
+    r = rules()
+    return {k: r.get(k) for k in ("weapons", "armor", "gear", "magicItems", "styles", "feats", "masteries", "conditions",
+                                  "exhaustion", "reference", "about")}

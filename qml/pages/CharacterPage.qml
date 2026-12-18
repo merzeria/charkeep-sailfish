@@ -282,6 +282,13 @@ Page {
                 visible: !!page.c && LevelUp.target(page.c) > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
             }
+            MenuItem {
+                text: qsTr("Share as a file")
+                onClicked: Store.py.call("sailsheet.share_character", [page.characterId], function(r) {
+                    if (r && r.ok) Store.notify(qsTr("Saved to share"), r.path.replace(/^.*\/Documents\//, "Documents/"))
+                    else Store.notify(qsTr("Couldn't save it"), "")
+                })
+            }
             MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
             MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
             MenuItem { text: qsTr("Dice"); onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml")) }
@@ -457,7 +464,7 @@ Page {
                 width: parent.width
                 BackgroundItem {
                     id: featuresLink
-                    width: parent.width / 2
+                    width: parent.width / 3
                     height: Theme.itemSizeSmall
                     onClicked: pageStack.push(Qt.resolvedUrl("FeaturesPage.qml"), { characterId: page.characterId })
                     Label {
@@ -468,13 +475,24 @@ Page {
                 }
                 BackgroundItem {
                     id: equipmentLink
-                    width: parent.width / 2
+                    width: parent.width / 3
                     height: Theme.itemSizeSmall
                     onClicked: pageStack.push(Qt.resolvedUrl("EquipmentPage.qml"), { characterId: page.characterId })
                     Label {
                         anchors.centerIn: parent
                         text: qsTr("Equipment")
                         color: equipmentLink.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    }
+                }
+                BackgroundItem {
+                    id: extrasLink
+                    width: parent.width / 3
+                    height: Theme.itemSizeSmall
+                    onClicked: pageStack.push(Qt.resolvedUrl("ExtrasPage.qml"), { characterId: page.characterId })
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Bonuses")
+                        color: extrasLink.highlighted ? Theme.highlightColor : Theme.primaryColor
                     }
                 }
             }

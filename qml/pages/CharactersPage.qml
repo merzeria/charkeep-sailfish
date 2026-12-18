@@ -18,6 +18,14 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Backups")
+                onClicked: pageStack.push(Qt.resolvedUrl("BackupsPage.qml"))
+            }
+            MenuItem {
+                text: qsTr("Rules reference")
+                onClicked: pageStack.push(Qt.resolvedUrl("ReferencePage.qml"))
+            }
+            MenuItem {
                 text: qsTr("Session log")
                 onClicked: pageStack.push(Qt.resolvedUrl("SessionLogPage.qml"))
             }
