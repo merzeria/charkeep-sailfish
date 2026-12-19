@@ -374,6 +374,55 @@ Item {
         else withPicture({})
     }
 
+    // A picture from the phone (path) kept as a character's portrait or
+    // full picture, saved upright first (photos are often stored sideways
+    // with a note saying which way is up, which not every viewer reads),
+    // and turned `turn` degrees clockwise. The picture it replaces goes;
+    // a new token is cut when the token comes from it. then(ok).
+    function keepPicture(id, kind, path, turn, then) {
+        function place(file) {
+            py.call("sailsheet.place_picture", [id, kind, file], function(r) {
+                if (!r || !r.ok) { if (then) then(false); return }
+                var raw = rawOf(id)
+                var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
+                var picture = build.picture && typeof build.picture === "object" ? build.picture : {}
+                var old = [picture[kind]]
+                picture[kind] = r.stored
+                var tokenFromIt = kind === "portrait" || !picture.portrait
+                if (tokenFromIt) {
+                    old.push(picture.token)
+                    delete picture.token
+                    delete picture.crop
+                }
+                build.picture = picture
+                change(id, { build: build })
+                for (var i = 0; i < old.length; i++) if (old[i] && old[i] !== r.stored) py.call("sailsheet.drop_picture", [id, old[i]])
+                // The app cuts a new token from a new portrait, or from a full
+                // picture while there's no portrait: so does the phone.
+                // Done once that token is cut, so no later cut crosses it.
+                if (tokenFromIt) cutToken(id, defaultCrop(kind === "full"), function() { if (then) then(true) })
+                else if (then) then(true)
+            })
+        }
+        if (!shrinker) { place(path); return }
+        py.call("sailsheet.upright_scratch", [path], function(scratch) {
+            var url = "file://" + String(path).split("/").map(encodeURIComponent).join("/")
+            shrinker.make(url, scratch, function(made) {
+                // Unreadable here (a WebP, say): kept as it came, unless it was to be turned.
+                if (made) place(made)
+                else if (turn % 360 === 0) place(path)
+                else if (then) then(false)
+            }, { turn: turn, longest: 2048 })
+        })
+    }
+    // A character's picture turned a quarter clockwise (or back, turn -90).
+    function turnPicture(id, kind, turn, then) {
+        var raw = rawOf(id)
+        var stored = raw && raw.build && raw.build.picture && raw.build.picture[kind]
+        if (!Chars.pictureUrl(stored, id, kind, folder)) { if (then) then(false); return }
+        keepPicture(id, kind, folder + "/" + stored, turn, then)
+    }
+
     property var tokenMaker: null
     function cutToken(id, crop, then) {
         var maker = tokenMaker

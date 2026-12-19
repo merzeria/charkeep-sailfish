@@ -1,4 +1,4 @@
-import QtQuick 2.0
+import QtQuick 2.5
 import Sailfish.Silica 1.0
 import "../components"
 import "../js/Characters.js" as Chars
@@ -88,6 +88,7 @@ Page {
                 sourceSize.height: height
                 fillMode: Image.PreserveAspectCrop
                 source: item.pictures.token || item.pictures.portrait
+                autoTransform: true
                 visible: source != ""
                 asynchronous: true
             }

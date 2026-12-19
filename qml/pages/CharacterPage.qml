@@ -1,4 +1,4 @@
-import QtQuick 2.0
+import QtQuick 2.5
 import Sailfish.Silica 1.0
 import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
@@ -57,25 +57,8 @@ Page {
         })
     }
     function setPicture(kind, path) {
-        var id = characterId
-        Store.py.call("sailsheet.place_picture", [id, kind, path], function(r) {
-            if (!r || !r.ok) { Store.notify(qsTr("That isn't a picture SailSheet can use"), qsTr("A JPEG, PNG or WebP picture")); return }
-            var raw = Store.rawOf(id)
-            var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
-            var picture = build.picture && typeof build.picture === "object" ? build.picture : {}
-            var old = [picture[kind]]
-            picture[kind] = r.stored
-            if (kind === "portrait" || !picture.portrait) {
-                old.push(picture.token)
-                delete picture.token
-                delete picture.crop
-            }
-            build.picture = picture
-            Store.change(id, { build: build })
-            for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [id, old[i]])
-            // The app cuts a new token from a new portrait, or from a full
-            // picture while there's no portrait: so does the phone.
-            if (kind === "portrait" || !picture.portrait) Store.cutToken(id, Store.defaultCrop(kind === "full"))
+        Store.keepPicture(characterId, kind, path, 0, function(ok) {
+            if (!ok) Store.notify(qsTr("That isn't a picture SailSheet can use"), qsTr("A JPEG, PNG or WebP picture"))
         })
     }
 
@@ -408,6 +391,7 @@ Page {
                     fillMode: Image.PreserveAspectFit
                     sourceSize.height: height
                     source: page.portraitSource
+                    autoTransform: true
                     asynchronous: true
                 }
             }

@@ -12,6 +12,7 @@ import "qml/js/SessionLog.js" as Log
 // change hit points, roll, rest, use the dice tray. Run by tests/run-qml.
 // Anything going wrong prints "Error:" or ends with exit code 1.
 Item {
+    id: root
     width: 540; height: 960
     Loader { id: main; source: "qml/harbour-sailsheet.qml" }
 
@@ -647,6 +648,18 @@ Item {
             firstToken = pic.token
             MockState.stack.push(Qt.resolvedUrl("qml/pages/CropPage.qml"), { characterId: "hollis-aesk" })
             check(page().source.indexOf("hollis-aesk-portrait-") > 0, "crop page shows the portrait")
+            turnedFrom = Store.rawOf("hollis-aesk").build.picture.portrait
+            page().turn(90)
+        })
+        after(function() { return !page().turning }, function() {
+            var pic = Store.rawOf("hollis-aesk").build.picture
+            check(pic.portrait !== turnedFrom && /^pictures\/hollis-aesk-portrait-\d+\.png$/.test(pic.portrait), "turned: " + JSON.stringify(pic))
+            var shown = Qt.createQmlObject('import QtQuick 2.5; Image { autoTransform: true; asynchronous: false; cache: false }', root)
+            shown.source = page().source
+            check(shown.implicitWidth === 4 && shown.implicitHeight === 6, "the 6×4 picture stands 4×6: " + shown.implicitWidth + "×" + shown.implicitHeight)
+            shown.destroy()
+            check(page().source.indexOf(pic.portrait.replace("pictures/", "")) > 0, "crop page shows the turned picture")
+            firstToken = pic.token
             page().cx = 0.3
             page().size = 0.5
             page().accept()
@@ -704,6 +717,7 @@ Item {
     property var shared: null
     property int backupsBefore: 0
     property string firstToken: ""
+    property string turnedFrom: ""
     property int mineBefore: 0
     property var cardMade: null
     property var cardRead: null

@@ -17,7 +17,7 @@ cp tests/Smoke.qml "$work/"
 find "$work/qml" -name '*.qml' -exec sed -i -e '/EnterKey\.iconSource/d' -e '/EnterKey\.enabled/d' -e 's/EnterKey\.onClicked:/onEnterClicked:/' {} +
 mkdir -p "$work/home/Downloads"
 mkdir -p "$work/home/Pictures"
-python3 -c 'import sys; sys.path.insert(0, "tests"); import make_shared as m; open(sys.argv[1], "wb").write(m.png((200, 120, 40)))' "$work/home/Pictures/Bjørn på fjeldet.png"
+python3 -c 'import sys; sys.path.insert(0, "tests"); import make_shared as m; open(sys.argv[1], "wb").write(m.png((200, 120, 40), 6, 4))' "$work/home/Pictures/Bjørn på fjeldet.png"
 python3 tests/make_shared.py "$work/home/Downloads" >/dev/null
 PYTHONPATH=python/vendor/py310 python3 -c 'import sys; sys.path.insert(0, "tests"); import make_shared as m; m.sheet_pdf(sys.argv[1], m.WREN)' "$work/home/Downloads/ddb_123.pdf"
 out=$("$engine" run --rm --network none -v "$work:/w:Z" -v "$PWD/tests/mock:/mock:ro,Z" -e HOME=/w/home \

@@ -9,9 +9,8 @@ import zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def png(color):
+def png(color, w=4, h=4):
     """A tiny one-colour PNG."""
-    w = h = 4
     raw = b"".join(b"\x00" + bytes(color) * w for _ in range(h))
 
     def chunk(kind, data):

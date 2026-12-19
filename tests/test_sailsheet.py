@@ -232,6 +232,22 @@ class PictureTest(unittest.TestCase):
         self.assertTrue(sailsheet.drop_picture("bjoern-aeroe", r["stored"]))
         self.assertFalse(os.path.exists(os.path.join(sailsheet.folder(), r["stored"])))
 
+    def test_keeps_an_upright_copy_and_then_removes_it(self):
+        original = self.photo("Søren.png", b"\x89PNG\r\n\x1a\n" + b"0" * 100)
+        scratch = sailsheet.upright_scratch(original)
+        self.assertRegex(os.path.basename(scratch), r"^\.upright-\d+\.png$")
+        self.assertRegex(os.path.basename(sailsheet.upright_scratch("/x/photo.jpeg")), r"^\.upright-\d+\.jpg$")
+        with open(scratch, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + b"1" * 100)
+        r = sailsheet.place_picture("soeren-aesk", "portrait", scratch)
+        self.assertTrue(r["ok"], r)
+        self.assertFalse(os.path.exists(scratch))
+        # The phone's own photo is never removed.
+        r = sailsheet.place_picture("soeren-aesk", "full", original)
+        self.assertTrue(r["ok"] and os.path.isfile(original), r)
+        sailsheet.forget_upright(original)
+        self.assertTrue(os.path.isfile(original))
+
     def test_cuts_a_round_token(self):
         import struct
         import zlib

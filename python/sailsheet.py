@@ -436,11 +436,20 @@ MAX_PHOTO = 40 * 1024 * 1024
 PICTURE_KINDS = {b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpg"}
 
 
+def upright_scratch(source):
+    """Where the phone puts a picture it turned upright before keeping it:
+    a PNG for a PNG (it may be see-through), else a JPEG."""
+    os.makedirs(os.path.join(folder(), "pictures"), exist_ok=True)
+    ext = "png" if str(source or "").lower().endswith(".png") else "jpg"
+    return os.path.join(folder(), "pictures", ".upright-%d.%s" % (int(time.time() * 1000), ext))
+
+
 def place_picture(ident, kind, source):
     """A picture from the phone (the gallery, the camera) as a character's
     portrait or full picture, as the app's Choose picture does: checked by
     what's in it, not its name, and copied beside the list as
-    pictures/<id>-<kind>-<time>.<ext>. {ok, stored} or {ok: false, error}."""
+    pictures/<id>-<kind>-<time>.<ext>. {ok, stored} or {ok: false, error}.
+    An upright copy the phone made (upright_scratch) is removed once kept."""
     ident = str(ident or "")
     if kind not in ("portrait", "full") or not re.match(r"^[^/\\.][^/\\]{0,99}$", ident):
         return {"ok": False, "error": "unknown"}
@@ -462,7 +471,21 @@ def place_picture(ident, kind, source):
     stored = "pictures/%s-%s-%d.%s" % (ident, kind, int(time.time() * 1000), ext)
     os.makedirs(os.path.join(folder(), "pictures"), exist_ok=True)
     write_whole(os.path.join(folder(), stored), data)
+    forget_upright(path)
     return {"ok": True, "stored": stored}
+
+
+def forget_upright(path):
+    """Removes an upright copy (upright_scratch), and nothing else."""
+    path = str(path or "")
+    if path.startswith("file://"):
+        path = urllib.parse.unquote(path[7:])
+    where = os.path.realpath(os.path.join(folder(), "pictures"))
+    if os.path.dirname(os.path.realpath(path)) == where and re.match(r"^\.upright-\d{1,16}\.(jpg|png)$", os.path.basename(path)):
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
 
 
 def png_pixels(data):

@@ -1,4 +1,4 @@
-import QtQuick 2.0
+import QtQuick 2.5
 import Sailfish.Silica 1.0
 
 // A character's portrait and full picture, filling the screen: swipe
@@ -36,6 +36,7 @@ Page {
                 height: zoom.height
                 fillMode: Image.PreserveAspectFit
                 source: modelData.source
+                autoTransform: true
                 asynchronous: true
                 smooth: true
                 transformOrigin: Item.Center
