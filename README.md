@@ -30,6 +30,26 @@ Documents on the phone, then pull down in SailSheet → Add character. Or make
 one on the phone: pull down → New character. They're kept in
 `~/Documents/Omasheet`, the same folder and file format as on a computer.
 
+## Permissions
+
+Sailfish OS asks you to allow these when SailSheet first starts. What each
+is for:
+
+- **Documents:** the characters live in `Documents/Omasheet`, and printable
+  sheets and cards are saved there.
+- **Downloads:** to add a character sheet PDF or a shared `.omasheet` file
+  you put in Downloads.
+- **Pictures:** to use a photo from your gallery or camera as a portrait.
+- **Media indexing:** the gallery picker needs it to list your photos;
+  without it, it opens blank.
+- **Internet:** to look up spells, monsters and magic items (Open5e and the
+  D&D wikis), and to sync with Omasheet on your computer over Wi-Fi. Nothing
+  about you is sent anywhere.
+- **Sensors:** for shake to roll on the dice tray.
+
+Keeping the screen on and the buzz on rolls need no permission. Each feature
+can be switched off in Options.
+
 ## Building
 
 SailSheet is QML and Python (through PyOtherSide), with nothing to compile,
