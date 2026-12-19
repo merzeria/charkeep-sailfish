@@ -11,6 +11,8 @@ Source0:    %{name}-%{version}.tar.gz
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   pyotherside-qml-plugin-python3-qt5 >= 1.5.1
 Requires:   libsailfishapp-launcher
+# Nemo.KeepAlive, for keeping the screen on (Options).
+Requires:   libkeepalive
 AutoReqProv: no
 
 # Sailfish's rpm reads gzip payloads everywhere; leave out the build host's
