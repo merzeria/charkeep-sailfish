@@ -44,8 +44,9 @@ They live in a folder of their own; your own characters are left as they are.
 - **The screen stays on** while SailSheet is open.
 - **Shake to roll** on the dice tray.
 - **A buzz on every roll**, and a longer one on a natural 20 or 1.
-- **The cover** shows the character's hit points and the last roll, and rolls
-  a d20.
+- **The cover** shows the character's token, hit points and the last roll,
+  and rolls a d20. During a fight it shows the round, whose turn it is and
+  who's next, and passes the turn.
 
 Each of the first three can be switched off in Options.
 

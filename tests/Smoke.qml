@@ -349,6 +349,15 @@ Item {
             check(now.kind === "pc", "a defeated goblin is skipped: " + now.name)
             p.nextTurn()
             check(Store.fight.round === 2 && p.rows[0].current, "round 2 at the top")
+            // The cover follows the fight, and its next action passes the turn.
+            var t = MockState.cover.turn
+            check(t && t.round === 2 && t.now.key === p.rows[0].key && !!t.next && t.next.key !== t.now.key, "cover: " + JSON.stringify(t && { now: t.now.name, next: t.next && t.next.name }))
+            var nextAction = find(MockState.cover, function(it) { return it.iconSource === "image://theme/icon-cover-next" })
+            check(!!nextAction && nextAction.parent.parent.enabled, "a next-turn action during the fight")
+            nextAction.triggered()
+            check(MockState.cover.turn.now.key === t.next.key, "the cover passed the turn")
+            p.set(Fight.step(Store.fight, Store.characters, -1))
+            check(Store.fight.round === 2 && p.rows[0].current, "and back")
             // Group rolls: the goblins' stat blocks can't be had offline,
             // so their bonus isn't known; Ysolde's DEX save is the sheet's.
             MockState.stack.push(Qt.resolvedUrl("qml/pages/GroupRollPage.qml"))

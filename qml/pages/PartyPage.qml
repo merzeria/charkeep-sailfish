@@ -44,11 +44,7 @@ Page {
         return parts.join(" · ")
     }
 
-    function nextTurn() {
-        set(Fight.step(Store.fight, Store.characters, 1))
-        var now = Fight.rows(Store.fight, Store.characters).filter(function(r) { return r.current })[0]
-        if (now) Store.notify(qsTr("Round %1").arg(Store.fight.round), qsTr("%1's turn").arg(now.name))
-    }
+    function nextTurn() { Store.nextTurn() }
 
     function endFight() {
         var s = Fight.summary(Store.fight, Store.characters)

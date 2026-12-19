@@ -66,7 +66,8 @@ Item {
                 adopt(text)
                 ready = true
                 observe(quiet)
-                if (then) then()
+                // The fight too, for the cover to follow it from the start.
+                loadFight(then)
             })
         })
     }
@@ -544,6 +545,25 @@ Item {
             fight = Fight.parse(text)
             if (then) then()
         })
+    }
+
+    // Who's up while a fight is on: {round, now, next} (rows from
+    // Fight.rows), or null when there's no fight.
+    function turnOf(e) {
+        if (!e || e.round <= 0) return null
+        var current = function(r) { return r.current }
+        var now = Fight.rows(e, characters).filter(current)[0]
+        if (!now) return null
+        var after = Fight.rows(Fight.step(e, characters, 1), characters).filter(current)[0]
+        return { round: e.round, now: now, next: after && after.key !== now.key ? after : null }
+    }
+
+    // The next turn, as the party page's Next turn and the cover do.
+    function nextTurn() {
+        if (fight.round <= 0) return
+        setFight(Fight.step(fight, characters, 1))
+        var t = turnOf(fight)
+        if (t) notify(qsTr("Round %1").arg(t.round), qsTr("%1's turn").arg(t.now.name))
     }
 
     function setFight(next) {

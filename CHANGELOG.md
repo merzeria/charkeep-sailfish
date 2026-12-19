@@ -1,5 +1,10 @@
 # Changes
 
+## 1.1.0
+
+- **The cover follows the fight.** While a fight is on, the cover on the home screen shows the round, whose turn it is with their hit points, and who's next. Its ▶ action passes the turn without opening the app.
+- **The cover shows the character's token** above their name and hit points when there's no fight.
+
 ## 1.0.1
 
 Packages are now built and signed by SailSheet's release workflow on GitHub. Nothing else has changed.
