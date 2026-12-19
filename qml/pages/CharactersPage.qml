@@ -18,16 +18,8 @@ Page {
 
         PullDownMenu {
             MenuItem {
-                text: Store.sample ? qsTr("Back to my characters") : qsTr("Try the sample characters")
-                onClicked: Store.useSample(!Store.sample)
-            }
-            MenuItem {
-                text: qsTr("Backups")
-                onClicked: pageStack.push(Qt.resolvedUrl("BackupsPage.qml"))
-            }
-            MenuItem {
-                text: qsTr("Rules reference")
-                onClicked: pageStack.push(Qt.resolvedUrl("ReferencePage.qml"))
+                text: qsTr("Options")
+                onClicked: pageStack.push(Qt.resolvedUrl("OptionsPage.qml"))
             }
             MenuItem {
                 text: qsTr("Session log")

@@ -627,10 +627,15 @@ Item {
         })
         after(function() { return page().guide !== "" }, function() {
             check(page().guide === "https://rpgbot.net/2024-dnd/classes/fighter/", "guide: " + page().guide)
-            page().choosePicture("portrait")
-            check(MockState.stack.depth >= 2, "picker opens")
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/CharacterOptionsPage.qml"), { owner: page() })
+            var options = page()
+            var choose = find(options, function(it) { return it.title === "Choose a portrait" })
+            check(!!choose && !!find(options, function(it) { return it.title === "Make a character card" }), "character options")
+            choose.clicked(null)
+            check(page() !== options && page().selectedContentProperties !== undefined, "picker opens from options")
             page().selectedContentProperties = { filePath: "/w/home/Pictures/Bjørn på fjeldet.png" }
             MockState.stack.pop()   // as the picker goes back by itself
+            MockState.stack.pop()   // and the options
         })
         after(function() { return !!(Store.rawOf("hollis-aesk").build.picture || {}).portrait }, function() {
             check(/^pictures\/hollis-aesk-portrait-\d+\.png$/.test(Store.rawOf("hollis-aesk").build.picture.portrait), "portrait chosen")
@@ -669,7 +674,8 @@ Item {
         after(function() { return !!cardRead }, function() {
             check(cardRead.picture === true, "the portrait is on the card")
             mineBefore = Store.characters.length
-            Store.useSample(true)
+            MockState.stack.push(Qt.resolvedUrl("qml/pages/OptionsPage.qml"))
+            find(page(), function(it) { return it.title === "Try the sample characters" }).clicked(null)
         })
         after(function() { return Store.sample && Store.characters.length === 3 }, function() {
             check(Store.characters.map(function(c) { return c.name }).join() === "Ysolde Marr,Brindle Underbough,Pell", "samples")

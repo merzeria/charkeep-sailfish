@@ -78,7 +78,23 @@ Page {
             if (kind === "portrait" || !picture.portrait) Store.cutToken(id, Store.defaultCrop(kind === "full"))
         })
     }
-    RemorsePopup { id: pictureRemorse }
+
+    function openSheet() { Qt.openUrlExternally("file://" + c.pdf.split("/").map(encodeURIComponent).join("/")) }
+    function makeCard() {
+        reading = true
+        Store.loadTraits(c)
+        Store.makeCard(characterId, function(r) {
+            if (page) page.reading = false
+            if (r && r.ok) Store.notify(qsTr("Card made"), r.path.replace(/^.*\/Documents\//, "Documents/"))
+            else Store.notify(qsTr("Couldn't make the card"), "")
+        })
+    }
+    function share() {
+        Store.py.call("sailsheet.share_character", [characterId], function(r) {
+            if (r && r.ok) Store.notify(qsTr("Saved to share"), r.path.replace(/^.*\/Documents\//, "Documents/"))
+            else Store.notify(qsTr("Couldn't save it"), "")
+        })
+    }
 
     function removePictures() {
         var raw = Store.rawOf(characterId)
@@ -338,22 +354,12 @@ Page {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
 
+        // What's reached for during play; the rest is under Options.
         PullDownMenu {
             busy: page.reading
             MenuItem {
-                text: qsTr("Open sheet")
-                visible: !!page.c && page.c.pdf !== ""
-                onClicked: Qt.openUrlExternally("file://" + page.c.pdf.split("/").map(encodeURIComponent).join("/"))
-            }
-            MenuItem {
-                text: qsTr("Pictures")
-                visible: page.portraitSource !== ""
-                onClicked: page.showPictures()
-            }
-            MenuItem {
-                text: qsTr("Read sheet again")
-                visible: !!page.c && page.c.pdf !== ""
-                onClicked: page.readSheet()
+                text: qsTr("Options")
+                onClicked: pageStack.push(Qt.resolvedUrl("CharacterOptionsPage.qml"), { owner: page })
             }
             MenuItem {
                 text: qsTr("Spells")
@@ -364,56 +370,6 @@ Page {
                 text: page.c ? qsTr("Level up to %1").arg(LevelUp.target(page.c)) : ""
                 visible: !!page.c && LevelUp.target(page.c) > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
-            }
-            MenuItem {
-                text: page.c && page.c.pdf !== "" ? qsTr("Write to the sheet") : qsTr("Make a printable sheet")
-                onClicked: page.c.pdf !== "" ? page.writeSheet() : page.makeSheet()
-            }
-            MenuItem {
-                text: page.pictures.portrait ? qsTr("Another portrait") : qsTr("Choose a portrait")
-                onClicked: page.choosePicture("portrait")
-            }
-            MenuItem {
-                text: page.pictures.full ? qsTr("Another full picture") : qsTr("Choose a full picture")
-                onClicked: page.choosePicture("full")
-            }
-            MenuItem {
-                text: qsTr("Picture prompt")
-                onClicked: pageStack.push(Qt.resolvedUrl("PromptPage.qml"), { characterId: page.characterId })
-            }
-            MenuItem {
-                text: qsTr("The token's crop")
-                visible: page.portraitSource !== ""
-                onClicked: pageStack.push(Qt.resolvedUrl("CropPage.qml"), { characterId: page.characterId })
-            }
-            MenuItem {
-                text: qsTr("Remove the pictures")
-                visible: page.portraitSource !== ""
-                onClicked: pictureRemorse.execute(qsTr("Removing the pictures"), function() { page.removePictures() })
-            }
-            MenuItem {
-                text: qsTr("Guide to playing a %1").arg(page.c ? page.c.className : "")
-                visible: page.guide !== ""
-                onClicked: Qt.openUrlExternally(page.guide)
-            }
-            MenuItem {
-                text: qsTr("Make a character card")
-                onClicked: {
-                    page.reading = true
-                    Store.loadTraits(page.c)
-                    Store.makeCard(page.characterId, function(r) {
-                        if (page) page.reading = false
-                        if (r && r.ok) Store.notify(qsTr("Card made"), r.path.replace(/^.*\/Documents\//, "Documents/"))
-                        else Store.notify(qsTr("Couldn't make the card"), "")
-                    })
-                }
-            }
-            MenuItem {
-                text: qsTr("Share as a file")
-                onClicked: Store.py.call("sailsheet.share_character", [page.characterId], function(r) {
-                    if (r && r.ok) Store.notify(qsTr("Saved to share"), r.path.replace(/^.*\/Documents\//, "Documents/"))
-                    else Store.notify(qsTr("Couldn't save it"), "")
-                })
             }
             MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
             MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
