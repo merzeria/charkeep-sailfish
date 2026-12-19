@@ -354,7 +354,7 @@ Page {
         anchors.fill: parent
         contentHeight: column.height + Theme.paddingLarge
 
-        // What's reached for during play; the rest is under Options.
+        // Spells and levelling up at the top, with Options for the rest.
         PullDownMenu {
             busy: page.reading
             MenuItem {
@@ -371,9 +371,13 @@ Page {
                 visible: !!page.c && LevelUp.target(page.c) > 0
                 onClicked: pageStack.push(Qt.resolvedUrl("LevelUpPage.qml"), { characterId: page.characterId })
             }
-            MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
-            MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
+        }
+
+        // Rests and the dice, at the bottom: the first is reached first.
+        PushUpMenu {
             MenuItem { text: qsTr("Dice"); onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml")) }
+            MenuItem { text: qsTr("Short rest"); onClicked: page.rest(false) }
+            MenuItem { text: qsTr("Long rest"); onClicked: page.rest(true) }
         }
 
         Column {
