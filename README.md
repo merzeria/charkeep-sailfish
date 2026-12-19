@@ -47,8 +47,8 @@ is for:
   about you is sent anywhere.
 - **Sensors:** for shake to roll on the dice tray.
 
-Keeping the screen on and the buzz on rolls need no permission. Each feature
-can be switched off in Options.
+Keeping the screen on and the buzz on rolls need no permission. Those two
+and shake to roll can each be switched off in Options.
 
 ## Building
 
