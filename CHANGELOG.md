@@ -1,5 +1,11 @@
 # Changes
 
+## 1.0.1
+
+Packages are now built and signed by SailSheet's release workflow on GitHub. Nothing else has changed.
+
+In [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon), you can make SailSheet's updates install only if they were built there: set **Check build provenance** to "Refuse unless verified", the workflow to `release.yml` and the refs to `refs/tags/.*`.
+
 ## 1.0.0
 
 The first release of SailSheet, a D&D 5e character sheet for Sailfish OS phones, and a companion to [Omasheet](https://github.com/merzeria/omasheet) on the computer.
