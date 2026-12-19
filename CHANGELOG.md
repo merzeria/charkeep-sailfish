@@ -1,0 +1,15 @@
+# Changes
+
+## 1.0.0
+
+The first release of SailSheet, a D&D 5e character sheet for Sailfish OS phones, and a companion to [Omasheet](https://github.com/merzeria/omasheet) on the computer.
+
+- **At the table:** hit points, conditions, death saves, concentration, rolls for everything on the sheet, a dice tray, spells and slots, resources and rests, equipment, weapon mastery and guns, and a rules reference.
+- **The party and the fight:** initiative order, monsters from Open5e with their stat blocks and attacks, group rolls.
+- **Building and levelling up:** a character builder for the 2014 or 2024 rules, and level-ups step by step, multiclassing included.
+- **Pictures and printing:** a portrait and full picture with a round token, a picture prompt, and printable character and spell cards.
+- **Keeping track:** a session log, backups, and sharing a character as one file.
+- **The phone at the table:** the screen stays on, shake to roll, and a buzz on rolls.
+- **Sync with Omasheet** on your computer over Wi-Fi.
+
+**Installing:** tap the RPM below on the phone (Settings → Untrusted software must allow it). For updates, add `https://github.com/merzeria/sailsheet` in [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon). The [README](https://github.com/merzeria/sailsheet#permissions) explains what each permission is for.

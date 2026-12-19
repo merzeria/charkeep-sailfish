@@ -93,6 +93,11 @@ For updates, add `https://github.com/merzeria/sailsheet` in
 [Harpoon](https://github.com/JuhaniLehtimaeki/Harpoon). It tells you when a
 new version is out and installs it for you.
 
+Every package is built and signed by this repository's release workflow on
+GitHub. For Harpoon to refuse any package that wasn't, set SailSheet's
+**Check build provenance** to "Refuse unless verified", the workflow to
+`release.yml` and the refs to `refs/tags/.*`.
+
 One package fits every phone (`noarch`). SailSheet is made for Sailfish OS 5
 and has been used on 5.2.
 
@@ -147,6 +152,13 @@ character made or levelled up on the phone has the same numbers at once.
 `python/helvetica.json` (from `bin/font-widths`). `python/vendor` holds pypdf
 (7.2 for Python 3.10 and later, 5.9 for 3.8 and 3.9) and typing_extensions,
 each with its licence.
+
+### Releasing
+
+Raise `VERSION`, add a section for it to `CHANGELOG.md`, and push a tag
+`v<version>`. The release workflow (`.github/workflows/release.yml`) runs
+the tests, builds the RPM, signs it with a build attestation and publishes
+the release with that section as its notes.
 
 ### Testing
 

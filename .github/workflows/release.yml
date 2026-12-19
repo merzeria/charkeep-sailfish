@@ -1,0 +1,107 @@
+name: release
+
+# Builds the RPM on every v* tag, signs it with a build attestation and
+# publishes it in that tag's release, so Harpoon can check that a package
+# was built here: set the app's "Check build provenance" to the workflow
+# release.yml and the refs refs/tags/.*. The release notes are the
+# version's section of CHANGELOG.md; a release that already exists keeps
+# its notes and gets the new package. Run by hand, it builds and tests
+# without publishing anything.
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The tag is the version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(cat VERSION)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::VERSION says $version, but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Python tests
+        run: python3 -B -m unittest discover -s tests
+
+      - name: QML tests
+        run: tests/run-qml
+
+      - name: Build the RPM
+        run: bin/build-rpm
+
+      - name: The package is named for its version
+        run: |
+          sudo apt-get install -y --no-install-recommends rpm > /dev/null
+          version=$(cat VERSION)
+          for f in RPMS/*.rpm; do
+            rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n' "$f"
+            case "$f" in
+              RPMS/harbour-sailsheet-$version-*.noarch.rpm) ;;
+              *) echo "::error::$f is not harbour-sailsheet-$version-*.noarch.rpm"; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: harbour-sailsheet
+          path: RPMS/*.rpm
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the build attestation
+      attestations: write  # store it, for Harpoon to check
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: harbour-sailsheet
+          path: RPMS
+
+      - name: Checksums
+        run: |
+          cd RPMS
+          sha256sum *.rpm > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: RPMS/*.rpm
+
+      - name: Release notes
+        run: |
+          # This version's section of CHANGELOG.md, without its heading.
+          version=$(cat VERSION)
+          awk -v v="## $version" '$0 == v { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then
+            echo "::error::CHANGELOG.md has no section \"## $version\""
+            exit 1
+          fi
+          cat notes.md
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" RPMS/*.rpm RPMS/SHA256SUMS --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" RPMS/*.rpm RPMS/SHA256SUMS \
+              --title "SailSheet ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          fi
