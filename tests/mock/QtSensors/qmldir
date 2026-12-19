@@ -1,0 +1,2 @@
+module QtSensors
+Accelerometer 5.0 Accelerometer.qml

@@ -31,6 +31,18 @@ Item {
     property string rollMode: "normal"
     property var history: []
     property var lastRoll: null
+    // The phone's own switches (Options): screen kept lit, shake to roll,
+    // a buzz on rolls. Saved beside the sample flag by sailsheet.save_setting.
+    property var settings: ({ keepAwake: true, shake: true, buzz: true })
+    function setSetting(key, value) {
+        var next = {}
+        for (var k in settings) next[k] = settings[k]
+        next[key] = value
+        settings = next
+        py.call("sailsheet.save_setting", [key, value])
+    }
+    // The window's Buzz while the switch is on, else null.
+    property var buzzer: null
     property string coverId: ""
 
     function character(id) {
@@ -604,6 +616,7 @@ Item {
         }
         history = Dice.pushHistory(history, entry)
         lastRoll = entry
+        if (buzzer) buzzer.buzz(entry.outcome !== "")
         shown(entry.label, String(entry.total), entry.detail + (entry.outcome === "crit" ? "  " + qsTr("Natural 20!")
                                                        : entry.outcome === "fumble" ? "  " + qsTr("Natural 1") : ""))
         return entry
@@ -636,6 +649,7 @@ Item {
             })
             importModule("sailsheet", function() {
                 py.call("sailsheet.sample", [], function(on) { store.sample = on === true })
+                py.call("sailsheet.settings", [], function(s) { if (s) store.settings = s })
                 py.call("sailsheet.folder", [], function(f) {
                     store.folder = f
                     store.load()

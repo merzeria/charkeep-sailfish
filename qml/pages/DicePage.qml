@@ -4,7 +4,8 @@ import "../js/Dice.js" as Dice
 import "../components"
 
 // The dice tray: tap dice into a pool (hold to take one out), set a
-// modifier, roll. Or type any notation, like 4d6kh3 or 2d8+1d6+3.
+// modifier, roll, or shake the phone. Or type any notation, like 4d6kh3 or
+// 2d8+1d6+3.
 Page {
     id: page
     property var pool: Dice.emptyPool()
@@ -17,6 +18,17 @@ Page {
         var mode = Store.rollMode
         Store.rollMode = "normal"
         Store.roll("", Dice.poolNotation(pool, modifier, mode))
+    }
+
+    // Shaking the phone rolls the pool (a d20 when it's empty).
+    Loader {
+        id: shaker
+        active: Store.settings.shake && Qt.application.state === Qt.ApplicationActive
+        source: "../components/ShakeToRoll.qml"
+    }
+    Connections {
+        target: shaker.item
+        onShaken: page.rollPool()
     }
 
     SilicaListView {

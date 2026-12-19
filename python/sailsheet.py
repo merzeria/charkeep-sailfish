@@ -59,6 +59,40 @@ def sample():
     return os.path.isfile(_sample_flag())
 
 
+# The phone's own switches, beside the sample flag: not in the characters'
+# folder, so they're the same with the sample characters and never synced.
+SETTINGS = {"keepAwake": True, "shake": True, "buzz": True}
+
+
+def _settings_file():
+    return os.path.join(_home, ".local", "share", "harbour-sailsheet", "settings.json")
+
+
+def settings():
+    """The switches, each its default until changed."""
+    out = dict(SETTINGS)
+    try:
+        with open(_settings_file(), encoding="utf-8") as f:
+            saved = json.load(f)
+    except (OSError, ValueError):
+        saved = {}
+    if isinstance(saved, dict):
+        for key, default in SETTINGS.items():
+            if isinstance(saved.get(key), type(default)):
+                out[key] = saved[key]
+    return out
+
+
+def save_setting(key, value):
+    """One switch changed: all of them, as they now are."""
+    out = settings()
+    if key in SETTINGS and isinstance(value, type(SETTINGS[key])):
+        out[key] = value
+        os.makedirs(os.path.dirname(_settings_file()), exist_ok=True)
+        write_whole(_settings_file(), json.dumps(out, indent=1).encode("utf-8"))
+    return out
+
+
 def folder():
     if sample():
         return os.path.join(_home, ".local", "share", "harbour-sailsheet", "Sample")

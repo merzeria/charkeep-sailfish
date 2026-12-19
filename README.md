@@ -18,8 +18,9 @@ generator; a printable character card and spell cards (PDFs written by
 `python/cards.py`, measured with `python/helvetica.json` from
 `bin/font-widths`); hiding a sheet's features; the class guide; and the
 app's sample characters to try it out with; a printable sheet for a character without one (the
-official 5e sheet, filled in), and changes written back onto a sheet; and
-putting a backup of the list back.
+official 5e sheet, filled in), and changes written back onto a sheet;
+putting a backup of the list back; and the phone at the table: the screen
+kept on, shake to roll, and a buzz on rolls (each a switch in Options).
 
 Characters come from a character sheet PDF (D&D Beyond's export, or any
 fillable 5e sheet), read by the [Omasheet](https://github.com/merzeria/omasheet)

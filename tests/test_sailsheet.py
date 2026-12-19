@@ -304,5 +304,25 @@ class PictureTest(unittest.TestCase):
         self.assertFalse(sailsheet.drop_picture("pell", "characters.json"))
         self.assertFalse(sailsheet.drop_picture("pell", "pictures/brindle-full-1.png"))
 
+
+class PhoneSettingsTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        sailsheet.set_home(self.home)
+
+    def test_defaults_until_changed_and_only_known_switches(self):
+        self.assertEqual(sailsheet.settings(), {"keepAwake": True, "shake": True, "buzz": True})
+        self.assertFalse(sailsheet.save_setting("shake", False)["shake"])
+        self.assertFalse(sailsheet.settings()["shake"])
+        self.assertTrue(sailsheet.settings()["buzz"])
+        # Nothing unknown, nothing of the wrong kind.
+        self.assertNotIn("volume", sailsheet.save_setting("volume", 3))
+        self.assertTrue(sailsheet.save_setting("buzz", "no")["buzz"])
+        path = os.path.join(self.home, ".local", "share", "harbour-sailsheet", "settings.json")
+        with open(path, "w") as f:
+            f.write("not json")
+        self.assertEqual(sailsheet.settings()["shake"], True)
+
+
 if __name__ == "__main__":
     unittest.main()

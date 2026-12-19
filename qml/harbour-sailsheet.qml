@@ -25,6 +25,18 @@ ApplicationWindow {
         Component.onCompleted: Store.shrinker = this
     }
 
+    // The phone at the table: the screen kept lit while SailSheet is in
+    // front, and a buzz on rolls; each as Options' switches say.
+    Loader {
+        active: Store.settings.keepAwake && Qt.application.state === Qt.ApplicationActive
+        source: "components/KeepAwake.qml"
+    }
+    Loader {
+        active: Store.settings.buzz
+        source: "components/Buzz.qml"
+        onItemChanged: Store.buzzer = item
+    }
+
     Connections {
         target: Store
         // A page that lists the rolls itself (the dice tray) needs no banner

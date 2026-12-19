@@ -23,6 +23,29 @@ Page {
                 onClicked: pageStack.push(Qt.resolvedUrl("ReferencePage.qml"))
             }
 
+            SectionHeader { text: qsTr("The phone") }
+            TextSwitch {
+                automaticCheck: false
+                checked: Store.settings.keepAwake === true
+                text: qsTr("Keep the screen on")
+                description: qsTr("While SailSheet is in front, so it doesn't go dark between turns")
+                onClicked: Store.setSetting("keepAwake", !checked)
+            }
+            TextSwitch {
+                automaticCheck: false
+                checked: Store.settings.shake === true
+                text: qsTr("Shake to roll")
+                description: qsTr("On the dice tray: rolls the dice picked, or a d20")
+                onClicked: Store.setSetting("shake", !checked)
+            }
+            TextSwitch {
+                automaticCheck: false
+                checked: Store.settings.buzz === true
+                text: qsTr("Buzz on rolls")
+                description: qsTr("A tap for each roll, a longer buzz for a natural 20 or 1")
+                onClicked: Store.setSetting("buzz", !checked)
+            }
+
             SectionHeader { text: qsTr("Your characters") }
             OptionItem {
                 title: qsTr("Backups")

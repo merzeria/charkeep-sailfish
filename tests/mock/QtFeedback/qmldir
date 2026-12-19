@@ -1,0 +1,3 @@
+module QtFeedback
+ThemeEffect 5.0 ThemeEffect.qml
+HapticsEffect 5.0 HapticsEffect.qml

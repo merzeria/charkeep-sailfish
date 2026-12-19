@@ -173,6 +173,16 @@ Item {
             d.rollPool()
             check(Store.lastRoll.notation.replace(/ /g, "") === "1d20+2", "pool rolled")
             check(!banner.shown, "no banner on the dice page, which lists the roll")
+            check(MockState.taps + MockState.buzzes > 0, "the roll is felt")
+            check(MockState.awake, "the screen is kept on")
+            var before = Store.lastRoll
+            MockState.shake(0.3, 9.7, 0.5)
+            check(Store.lastRoll === before, "tilting isn't shaking")
+            MockState.shake(18, 14, 6)
+            var shaken = Store.lastRoll
+            check(shaken !== before && shaken.notation.replace(/ /g, "") === "1d20+2", "a shake rolls the pool")
+            MockState.shake(20, 14, 6)
+            check(Store.lastRoll === shaken, "one shake, one roll")
             MockState.stack.pop()
             Store.roll("Elsewhere", "1d6")
             check(banner.shown, "a roll elsewhere shows the banner")
@@ -688,6 +698,14 @@ Item {
             check(cardRead.picture === true, "the portrait is on the card")
             mineBefore = Store.characters.length
             MockState.stack.push(Qt.resolvedUrl("qml/pages/OptionsPage.qml"))
+            find(page(), function(it) { return it.text === "Keep the screen on" }).clicked(null)
+            check(Store.settings.keepAwake === false && !MockState.awake, "the screen may go dark again")
+            Store.py.call("sailsheet.settings", [], function(r) { savedSettings = r })
+        })
+        after(function() { return !!savedSettings }, function() {
+            check(savedSettings.keepAwake === false && savedSettings.shake === true, "switch saved: " + JSON.stringify(savedSettings))
+            find(page(), function(it) { return it.text === "Keep the screen on" }).clicked(null)
+            check(Store.settings.keepAwake === true && MockState.awake, "and kept on again")
             find(page(), function(it) { return it.title === "Try the sample characters" }).clicked(null)
         })
         after(function() { return Store.sample && Store.characters.length === 3 }, function() {
@@ -721,6 +739,7 @@ Item {
     property int mineBefore: 0
     property var cardMade: null
     property var cardRead: null
+    property var savedSettings: null
     property string lastNotice: ""
     Connections { target: Store; onShown: if (total === "") lastNotice = label + " | " + detail }
 
