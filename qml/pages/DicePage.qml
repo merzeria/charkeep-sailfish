@@ -48,6 +48,25 @@ Page {
 
             PageHeader { title: qsTr("Dice") }
 
+            // How shaking is going: a missing module or a sensor that doesn't
+            // answer says so; else the strongest jolt lately, against the
+            // one needed (resting is 1 g).
+            Label {
+                id: shakeStatus
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                visible: Store.settings.shake === true && text !== ""
+                wrapMode: Text.Wrap
+                font.pixelSize: Theme.fontSizeExtraSmall
+                color: Theme.secondaryColor
+                function g(v) { return (v / 9.81).toFixed(1) + " g" }
+                text: shaker.status === Loader.Error ? qsTr("Shake to roll: this phone lacks the motion sensor's module (QtSensors)")
+                    : !shaker.item ? ""
+                    : !shaker.item.connected ? qsTr("Shake to roll: the motion sensor doesn't answer")
+                    : !shaker.item.reading ? qsTr("Shake to roll: waiting for the motion sensor")
+                    : qsTr("Shake to roll · strongest lately %1, a roll takes %2").arg(g(shaker.item.peak)).arg(g(shaker.item.threshold))
+            }
+
             Grid {
                 id: dice
                 columns: 4

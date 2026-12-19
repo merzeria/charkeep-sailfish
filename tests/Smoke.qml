@@ -183,6 +183,8 @@ Item {
             check(shaken !== before && shaken.notation.replace(/ /g, "") === "1d20+2", "a shake rolls the pool")
             MockState.shake(20, 14, 6)
             check(Store.lastRoll === shaken, "one shake, one roll")
+            var status = find(d, function(it) { return it.id === undefined && typeof it.text === "string" && it.text.indexOf("Shake to roll") === 0 })
+            check(!!status && status.text.indexOf("strongest lately 2.6 g, a roll takes 2.0 g") > 0, "shake status: " + (status && status.text))
             MockState.stack.pop()
             Store.roll("Elsewhere", "1d6")
             check(banner.shown, "a roll elsewhere shows the banner")
