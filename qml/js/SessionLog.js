@@ -8,11 +8,11 @@
 // written down, wherever on the phone it was made.
 //
 //   {"version": 1,
-//    "seen": {"gunnar": {"hp": {...}, "xp": 900, "milestone": false, "level": 3,
-//                        "conditions": ["Prone"], "exhaustion": 0}},
+//    "seen": {"hollis-aesk": {"hp": {...}, "xp": 900, "milestone": false, "level": 3,
+//                             "conditions": ["Prone"], "exhaustion": 0}},
 //    "titles": {"1797427577302": "The smugglers' cove"},
-//    "entries": [{"n": 1, "t": 1797427577302, "kind": "damage", "id": "gunnar",
-//                 "name": "Gunnar", "amount": 7, "current": 29, "max": 36}]}
+//    "entries": [{"n": 1, "t": 1797427577302, "kind": "damage", "id": "hollis-aesk",
+//                 "name": "Hollis Æsk", "amount": 7, "current": 29, "max": 36}]}
 //
 // A session is a run of entries with no gap of 8 hours or more, or one
 // begun by hand ("start"); it's known by its first entry's time.

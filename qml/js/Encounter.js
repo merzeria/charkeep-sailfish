@@ -8,7 +8,7 @@
 //
 //   {"version": 1, "round": 2, "turn": "m3", "next": 5,
 //    "combatants": [
-//      {"key": "p1", "kind": "pc", "id": "gunnar", "init": 17},
+//      {"key": "p1", "kind": "pc", "id": "hollis-aesk", "init": 17},
 //      {"key": "m3", "kind": "monster", "name": "Goblin 1", "init": 12, "bonus": 2,
 //       "ac": 15, "hp": {"max": 7, "current": 7, "temp": 0}, "conditions": ["Prone"],
 //       "type": "Humanoid", "ref": "srd_goblin"}]}
