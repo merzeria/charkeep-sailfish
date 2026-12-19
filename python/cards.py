@@ -615,7 +615,8 @@ def cards_from(spells):
             low, high = start + 1, len(words)
             while low < high:
                 mid = (low + high + 1) // 2
-                if _fits(" ".join(words[start:mid]), box, 2.2):
+                # A part that goes on ends in " …", which must fit too.
+                if _fits(" ".join(words[start:mid]) + (" …" if mid < len(words) else ""), box, 2.2):
                     low = mid
                 else:
                     high = mid - 1
@@ -647,7 +648,7 @@ def paint_spell_card(pdf, x, y, c):
     if first:
         cells = (("Casting time", c["time"]), ("Range", c["range"]), ("Components", c["components"]), ("Duration", c["duration"]))
         grid_top = y + pad + 13
-        cw, ch = (CARD_W - 2 * pad - 1.5) / 2, 7.6
+        cw, ch = (CARD_W - 2 * pad - 1.5) / 2, 7.0
         for n, (label, value) in enumerate(cells):
             cx = x + pad + (n % 2) * (cw + 1.5)
             cy = grid_top + (n // 2) * (ch + 1.2)
@@ -660,7 +661,7 @@ def paint_spell_card(pdf, x, y, c):
             pdf.text_in((cx + 1.5, cy + 3.4, cw - 2.5, 4), value, vs, INK, bold=True, valign="top")
 
     box = _text_box(x, y, first)
-    pdf.line(box[0], box[1] - 1.8, box[0] + box[2], box[1] - 1.8, SPELL_LINE, 0.2)
+    pdf.line(box[0], box[1] - 0.6, box[0] + box[2], box[1] - 0.6, SPELL_LINE, 0.2)
     text = c["part"] + (" …" if c.get("more") else "")
     pdf.paragraph(box, text, c["size"], INK)
 
