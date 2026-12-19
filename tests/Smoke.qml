@@ -524,6 +524,22 @@ Item {
         after(function() { return page().stepName === "abilities" }, function() {
             var b = page()
             check(b.v.scores.str.base === 15 && b.v.scores.cha.base === 8, "the standard array: " + JSON.stringify(b.v.scores.str))
+            b.set("method", "manual")
+        })
+        after(function() { return page().d.method === "manual" }, function() {
+            // Scores from the table's own dice, typed in.
+            var fields = []
+            function walk(it) { if (it.inputMethodHints === Qt.ImhDigitsOnly && it.visible) fields.push(it); for (var i = 0; i < it.children.length; i++) walk(it.children[i]) }
+            walk(page())
+            check(fields.length === 6 && fields[0].text === "10", "six fields, each at 10: " + fields.length)
+            typedStr = fields[0]
+            typedStr.forceActiveFocus()
+            typedStr.text = "25"
+            typedStr.focus = false
+        })
+        after(function() { return page().v.scores.str.base !== 10 }, function() {
+            var b = page()
+            check(b.v.scores.str.base === 18 && typedStr.text === "18", "25 is kept as 18, and shown so: " + b.v.scores.str.base + " " + typedStr.text)
             b.set("method", "pointbuy")
             for (var i = 0; i < 7; i++) b.act("change_score", ["str", 1])
             for (var j = 0; j < 7; j++) b.act("change_score", ["con", 1])
@@ -753,6 +769,7 @@ Item {
     property var cardMade: null
     property var cardRead: null
     property var savedSettings: null
+    property var typedStr: null
     property string lastNotice: ""
     Connections { target: Store; onShown: if (total === "") lastNotice = label + " | " + detail }
 

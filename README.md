@@ -59,7 +59,8 @@ attacks and damage, call for group saves or checks, and track concentration.
 ## Building and levelling up
 
 - **A character builder** for either rules: class, species, background,
-  ability scores (standard array, point buy or rolled), skills, fighting
+  ability scores (standard array, point buy, rolled with up to two rerolls,
+  or typed in from your own dice), skills, fighting
   style, equipment and spells. Species and backgrounds come from the books
   or from the D&D wikis and Open5e.
 - **Level-ups** step by step: a class (or a new one, for multiclassing), hit

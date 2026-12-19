@@ -83,14 +83,53 @@ class Building(unittest.TestCase):
         b.change_score("str", 1)
         self.assertEqual(b.draft["base"]["str"], 15, "the highest can't go higher")
 
-    def test_a_roll_stands(self):
+    def test_three_rolls_each_replacing_the_last(self):
         b = fresh(name="Pell", className="Rogue")
-        b.roll(random.Random(4))
-        first = list(b.draft["rolled"])
-        b.roll(random.Random(5))
-        self.assertEqual(b.draft["rolled"], first)
-        self.assertTrue(all(3 <= n <= 18 for n in first))
-        self.assertEqual(sorted(b.draft["base"].values()), sorted(first))
+        self.assertEqual(b.view()["rollsLeft"], 3)
+        rolls = []
+        for seed in (4, 5, 6, 7):
+            b.roll(random.Random(seed))
+            rolls.append(list(b.draft["rolled"]))
+            self.assertEqual(sorted(b.draft["base"].values()), sorted(rolls[-1]), "the scores are the latest roll")
+        self.assertEqual(len({tuple(r) for r in rolls[:3]}), 3, "each roll new")
+        self.assertEqual(rolls[3], rolls[2], "a fourth roll isn't allowed")
+        self.assertEqual(b.view()["rollsLeft"], 0)
+        self.assertTrue(all(3 <= n <= 18 for r in rolls for n in r))
+        # A draft from before rerolls counts its roll as one.
+        b.draft.pop("rolls")
+        self.assertEqual(b.view()["rollsLeft"], 2)
+
+    def test_scores_rolled_at_the_table_are_typed_in(self):
+        b = fresh(name="Pell", className="Rogue")
+        b.set("method", "manual")
+        self.assertEqual(set(b.draft["base"].values()), {10})
+        b.set_score("str", "17")
+        b.set_score("dex", 25)
+        b.set_score("con", 1)
+        b.set_score("int", "ten")
+        b.change_score("wis", 1)
+        b.change_score("cha", -1)
+        base = [b.draft["base"][ab] for ab in rules.ABILITIES]
+        self.assertEqual(base, [17, 18, 3, 10, 11, 9], "typed, kept within 3 to 18, and nudged by one")
+        self.assertTrue(b.can_go_on())
+        b.set("method", "array")
+        b.set_score("str", 4)
+        self.assertEqual(b.draft["base"]["str"], 15, "typing is only for one's own rolls")
+
+    def test_a_tie_never_swallows_a_press(self):
+        b = fresh(name="Pell", className="Rogue")
+        b.draft["method"] = "roll"
+        b.draft["rolled"] = [13, 15, 13, 10, 12, 8]
+        b.reset_scores()
+        base = lambda: [b.draft["base"][ab] for ab in rules.ABILITIES]
+        b.change_score("str", -1)
+        self.assertEqual(base(), [12, 15, 13, 10, 13, 8], "13 trades with the 12, past Constitution's 13")
+        b.change_score("con", 1)
+        self.assertEqual(base(), [12, 13, 15, 10, 13, 8])
+        b.change_score("con", 1)
+        self.assertEqual(base(), [12, 13, 15, 10, 13, 8], "the highest can't go higher")
+        b.change_score("cha", -1)
+        self.assertEqual(base(), [12, 13, 15, 10, 13, 8], "the lowest can't go lower")
 
     def test_a_2014_species_raises_its_own(self):
         b = fresh(name="Pell", className="Fighter", rules="2014", species="Dwarf (Mountain)")

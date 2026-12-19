@@ -170,9 +170,13 @@ Page {
     }
     function methodHint() {
         if (d.method === "pointbuy") return qsTr("27 points: a score costs more the higher it goes, from 8 to 15.")
+        if (d.method === "manual") return qsTr("Rolled with your own dice? Type each score in (3 to 18), or set it with − and +.")
         if (d.method === "roll") return (d.rolled || []).length === 6
-            ? qsTr("Rolled %1. The roll stands; − and + move each number to where you want it.").arg(d.rolled.join(", "))
-            : qsTr("Roll 4d6 rolls six times, keeping the highest three each time.")
+            ? qsTr("Rolled %1. − and + move each number to where you want it.").arg(d.rolled.join(", "))
+              + " " + (v.rollsLeft > 1 ? qsTr("Rolling again replaces these for good: %1 rolls left.").arg(v.rollsLeft)
+                       : v.rollsLeft === 1 ? qsTr("Rolling again replaces these for good: one roll left.")
+                       : qsTr("That was the last roll: these stand."))
+            : qsTr("Roll 4d6 rolls six times, keeping the highest three each time. You can roll up to three times; each roll replaces the one before.")
         return qsTr("15, 14, 13, 12, 10 and 8, one to each. − and + trade a score with its neighbour.")
     }
     function spellsShown() {
@@ -385,11 +389,12 @@ Page {
                     width: parent.width
                     visible: page.stepName === "abilities"
                     label: qsTr("Method")
-                    currentIndex: ["array", "pointbuy", "roll"].indexOf(page.d.method || "array")
+                    currentIndex: ["array", "pointbuy", "roll", "manual"].indexOf(page.d.method || "array")
                     menu: ContextMenu {
                         MenuItem { text: qsTr("Standard array"); onClicked: page.set("method", "array") }
                         MenuItem { text: qsTr("Point buy"); onClicked: page.set("method", "pointbuy") }
                         MenuItem { text: qsTr("Roll 4d6"); onClicked: page.set("method", "roll") }
+                        MenuItem { text: qsTr("Your own rolls"); onClicked: page.set("method", "manual") }
                     }
                 }
                 Label {
@@ -401,11 +406,15 @@ Page {
                     text: page.stepName === "bonuses" ? page.bonusHint() : page.methodHint()
                 }
                 Button {
+                    readonly property bool again: (page.d.rolled || []).length === 6
                     anchors.horizontalCenter: parent.horizontalCenter
-                    visible: page.stepName === "abilities" && page.d.method === "roll" && (page.d.rolled || []).length !== 6
-                    text: qsTr("Roll 4d6")
-                    onClicked: page.act("roll")
+                    visible: page.stepName === "abilities" && page.d.method === "roll" && page.v.rollsLeft > 0
+                    text: again ? qsTr("Roll again") : qsTr("Roll 4d6")
+                    // A new roll throws the last one away: a moment to change one's mind.
+                    onClicked: again ? rerollRemorse.execute(qsTr("Rolling again"), function() { page.act("roll") })
+                                     : page.act("roll")
                 }
+                RemorsePopup { id: rerollRemorse }
                 Label {
                     x: Theme.horizontalPageMargin
                     visible: page.stepName === "abilities" && page.d.method === "pointbuy"
@@ -419,6 +428,10 @@ Page {
                         readonly property var score: (page.v.scores || {})[modelData] || ({})
                         readonly property bool bonusStep: page.stepName === "bonuses"
                         readonly property bool open: !bonusStep || ((page.v.bonusRule || {}).allowed || []).indexOf(modelData) >= 0
+                        readonly property bool typedIn: !bonusStep && page.d.method === "manual"
+                        function typeIn(text) {
+                            if (text !== "" && Number(text) !== score.base) page.act("set_score", [modelData, text])
+                        }
                         width: column.width
                         height: Theme.itemSizeSmall
                         Label {
@@ -427,7 +440,30 @@ Page {
                             text: page.abilityName(modelData)
                             color: abilityRow.open ? Theme.primaryColor : Theme.secondaryColor
                         }
+                        // Scores from the table's own dice are typed in.
+                        TextField {
+                            id: typed
+                            visible: abilityRow.typedIn
+                            anchors.right: minus.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.itemSizeMedium * 1.4
+                            horizontalAlignment: TextInput.AlignHCenter
+                            font.pixelSize: Theme.fontSizeLarge
+                            color: Theme.highlightColor
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            validator: IntValidator { bottom: 0; top: 99 }
+                            labelVisible: false
+                            text: String(abilityRow.score.base === undefined ? "" : abilityRow.score.base)
+                            EnterKey.onClicked: focus = false
+                            onActiveFocusChanged: {
+                                if (activeFocus) return
+                                abilityRow.typeIn(text)
+                                // Show what was kept (3 to 18) once the builder answers.
+                                text = Qt.binding(function() { return String(abilityRow.score.base === undefined ? "" : abilityRow.score.base) })
+                            }
+                        }
                         Label {
+                            visible: !abilityRow.typedIn
                             anchors.right: minus.left
                             anchors.rightMargin: Theme.paddingLarge
                             anchors.verticalCenter: parent.verticalCenter

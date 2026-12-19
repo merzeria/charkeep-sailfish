@@ -1,5 +1,11 @@
 # Changes
 
+## 1.2.0
+
+- **Reroll ability scores.** Roll 4d6 can be rolled up to three times. Each roll replaces the one before for good, so there's no going back to an earlier set. A moment to change your mind comes before each reroll.
+- **Your own rolls.** A fourth way to set ability scores, for scores rolled with physical dice: type each one in (3 to 18), or set it with − and +.
+- **Moving rolled scores works with ties.** With two equal scores, − and + could do nothing; they now give a score the next higher or lower number, past any equal to it.
+
 ## 1.1.0
 
 - **The cover follows the fight.** While a fight is on, the cover on the home screen shows the round, whose turn it is with their hit points, and who's next. Its ▶ action passes the turn without opening the app.

@@ -19,6 +19,11 @@ import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ABILITIES = ["str", "dex", "con", "int", "wis", "cha"]
+# Times the builder lets ability scores be rolled: many tables allow two
+# rerolls, each replacing the roll before (the Omasheet app the same).
+MAX_ROLLS = 3
+# Scores typed in from the table's own dice: what 4d6 can give.
+MANUAL_LOW, MANUAL_HIGH = 3, 18
 SKILL_ABILITY = [
     ("acrobatics", "dex"), ("animalHandling", "wis"), ("arcana", "int"), ("athletics", "str"),
     ("deception", "cha"), ("history", "int"), ("insight", "wis"), ("intimidation", "cha"),
@@ -1506,7 +1511,7 @@ class Builder(object):
             d["bonuses"] = {}
             d["skills"] = []
         elif key == "method":
-            if value not in ("array", "pointbuy", "roll"):
+            if value not in ("array", "pointbuy", "roll", "manual"):
                 return
             d["method"] = value
             self.reset_scores()
@@ -1521,21 +1526,33 @@ class Builder(object):
         method = s(self.draft.get("method"))
         if method == "pointbuy":
             base = {ab: 8 for ab in ABILITIES}
+        elif method == "manual":
+            # Scores rolled at the table, typed in: each starts at 10.
+            base = {ab: 10 for ab in ABILITIES}
         else:
             pool = a(self.draft.get("rolled")) if method == "roll" else a(rules().get("standardArray"))
             base = {ab: (i(pool[n]) if len(pool) == 6 else 10) for n, ab in enumerate(ABILITIES)}
         self.draft["base"] = base
 
+    def rolls_used(self):
+        """How many times the scores were rolled (a draft from before rerolls
+        counts its roll as one)."""
+        used = i(self.draft.get("rolls"))
+        return used if used else (1 if len(a(self.draft.get("rolled"))) == 6 else 0)
+
     def roll(self, rng=None):
-        """4d6 six times, keeping the highest three; the roll stands."""
-        if not self.active or len(a(self.draft.get("rolled"))) == 6:
+        """4d6 six times, keeping the highest three. Up to MAX_ROLLS times,
+        as many tables allow: each roll replaces the last, which is gone."""
+        if not self.active or self.rolls_used() >= MAX_ROLLS:
             return
+        used = self.rolls_used()
         rng = rng or random.SystemRandom()
         rolled = []
         for _ in range(6):
             dice = sorted(rng.randint(1, 6) for _ in range(4))
             rolled.append(sum(dice[1:]))
         self.draft["rolled"] = rolled
+        self.draft["rolls"] = used + 1
         self.draft["method"] = "roll"
         self.reset_scores()
 
@@ -1546,10 +1563,26 @@ class Builder(object):
         spent = sum(i(cost.get(str(i(o(self.draft.get("base")).get(ab))))) for ab in ABILITIES)
         return i(o(rules().get("pointBuy")).get("budget")) - spent
 
+    def set_score(self, ability, value):
+        """A score typed in, for scores rolled with the table's own dice."""
+        if not self.active or ability not in ABILITIES or s(self.draft.get("method")) != "manual":
+            return
+        try:
+            n = int(str(value).strip())
+        except ValueError:
+            return
+        base = dict(o(self.draft.get("base")))
+        base[ability] = clamp(n, MANUAL_LOW, MANUAL_HIGH)
+        self.draft["base"] = base
+
     def change_score(self, ability, delta):
         if not self.active or ability not in ABILITIES or not delta:
             return
         base = dict(o(self.draft.get("base")))
+        if s(self.draft.get("method")) == "manual":
+            base[ability] = clamp(i(base.get(ability)) + (1 if delta > 0 else -1), MANUAL_LOW, MANUAL_HIGH)
+            self.draft["base"] = base
+            return
         if s(self.draft.get("method")) == "pointbuy":
             now = i(base.get(ability))
             to = clamp(now + (1 if delta > 0 else -1), 8, 15)
@@ -1562,13 +1595,22 @@ class Builder(object):
                 self.draft["base"] = dict(base)
             return
         # An array or a roll keeps its six numbers: raising one swaps it
-        # with the next higher.
-        order = sorted(ABILITIES, key=lambda x: -i(base.get(x)))
-        at = order.index(ability)
-        other = at - (1 if delta > 0 else -1)
-        if other < 0 or other >= len(order):
-            return
-        base[ability], base[order[other]] = base.get(order[other]), base.get(ability)
+        # with the next higher number (lowering, the next lower), past any
+        # equal to it, so a tie never swallows a press. Of two that hold
+        # that number, the first in the abilities' order.
+        mine = i(base.get(ability))
+        others = [ab for ab in ABILITIES if ab != ability]
+        if delta > 0:
+            higher = [ab for ab in others if i(base.get(ab)) > mine]
+            if not higher:
+                return
+            other = min(higher, key=lambda ab: (i(base.get(ab)), ABILITIES.index(ab)))
+        else:
+            lower = [ab for ab in others if i(base.get(ab)) < mine]
+            if not lower:
+                return
+            other = max(lower, key=lambda ab: (i(base.get(ab)), -ABILITIES.index(ab)))
+        base[ability], base[other] = base.get(other), base.get(ability)
         self.draft["base"] = base
 
     def bonus_rule(self):
@@ -1923,7 +1965,7 @@ class Builder(object):
             "stepName": self.step_name(), "canGoOn": self.can_go_on(), "classes": self.classes(),
             "species": self.species(), "backgrounds": self.backgrounds(), "plan": self.plan,
             "spells": self.spells, "lookups": self.lookups, "scores": self.scores(),
-            "pointsLeft": self.points_left(), "bonusRule": rule, "skillRule": self.skill_rule(),
+            "pointsLeft": self.points_left(), "rollsLeft": MAX_ROLLS - self.rolls_used(), "bonusRule": rule, "skillRule": self.skill_rule(),
             "styleChoices": self.style_choices(), "hp": self.hp(), "preview": self.preview(),
             "speciesData": self.species_data(), "backgroundData": self.background_data(),
             "styleTexts": {name: style_text(name, s(self.draft.get("rules"))) for name in self.style_choices()},
@@ -1952,7 +1994,7 @@ builder = Builder()
 
 def build(action, *args):
     """One call from the builder page: does action with args, and answers
-    with the view. start, cancel, next, back, set, roll, change_score,
+    with the view. start, cancel, next, back, set, roll, change_score, set_score,
     change_bonus, toggle_skill, toggle_spell, take_plan, take_spells,
     take_entry; look_up and pick_entry answer {view, ask}."""
     ask = ""
@@ -1960,7 +2002,7 @@ def build(action, *args):
         builder.active = False
     elif action in ("look_up", "pick_entry"):
         ask = getattr(builder, action)(*args)
-    elif action in ("start", "next", "back", "set", "roll", "change_score", "change_bonus", "toggle_skill",
+    elif action in ("start", "next", "back", "set", "roll", "change_score", "set_score", "change_bonus", "toggle_skill",
                     "toggle_spell", "take_plan", "take_spells", "take_entry"):
         getattr(builder, action)(*args)
     view = builder.view()
