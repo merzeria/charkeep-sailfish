@@ -4,8 +4,8 @@ import "../components"
 import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
 
-// Everyone in the list. Tap one for their sheet; pull down to import a
-// character shared from Omasheet, or for the dice.
+// Everyone in the list. Tap one for their sheet; pull down to add or sync
+// characters, push up for the dice, the party, the session log and options.
 Page {
     id: page
 
@@ -16,28 +16,12 @@ Page {
 
         header: PageHeader { title: "SailSheet"; description: Store.sample ? qsTr("Sample characters · yours are kept as they are") : "" }
 
+        // Getting characters in, at the top.
         PullDownMenu {
-            MenuItem {
-                text: qsTr("Options")
-                onClicked: pageStack.push(Qt.resolvedUrl("OptionsPage.qml"))
-            }
-            MenuItem {
-                text: qsTr("Session log")
-                onClicked: pageStack.push(Qt.resolvedUrl("SessionLogPage.qml"))
-            }
-            MenuItem {
-                text: qsTr("Party and initiative")
-                visible: Store.characters.length > 0
-                onClicked: pageStack.push(Qt.resolvedUrl("PartyPage.qml"))
-            }
             MenuItem {
                 text: qsTr("Sync with computer")
                 visible: !Store.sample
                 onClicked: pageStack.push(Qt.resolvedUrl("SyncPage.qml"))
-            }
-            MenuItem {
-                text: qsTr("Dice")
-                onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml"))
             }
             MenuItem {
                 text: qsTr("New character")
@@ -46,6 +30,27 @@ Page {
             MenuItem {
                 text: qsTr("Add character")
                 onClicked: pageStack.push(Qt.resolvedUrl("ImportPage.qml"))
+            }
+        }
+
+        // The table and the app, at the bottom: the first is reached first.
+        PushUpMenu {
+            MenuItem {
+                text: qsTr("Dice")
+                onClicked: pageStack.push(Qt.resolvedUrl("DicePage.qml"))
+            }
+            MenuItem {
+                text: qsTr("Party and initiative")
+                visible: Store.characters.length > 0
+                onClicked: pageStack.push(Qt.resolvedUrl("PartyPage.qml"))
+            }
+            MenuItem {
+                text: qsTr("Session log")
+                onClicked: pageStack.push(Qt.resolvedUrl("SessionLogPage.qml"))
+            }
+            MenuItem {
+                text: qsTr("Options")
+                onClicked: pageStack.push(Qt.resolvedUrl("OptionsPage.qml"))
             }
         }
 
