@@ -203,7 +203,7 @@ Item {
             var p = page()
             check(p.c.className === "Wizard" && p.c.level === 3, "class and level from the sheet")
             check(p.c.hp.current === 15 && p.c.hp.max === 17, "HP from the sheet: " + JSON.stringify(p.c.hp))
-            check(/\/Documents\/Character Keeper\/Wren Æsk\.pdf$/.test(p.c.pdf), "sheet copied: " + p.c.pdf)
+            check(/\/Documents\/CharKeep\/Wren Æsk\.pdf$/.test(p.c.pdf), "sheet copied: " + p.c.pdf)
             p.changeHp("5")
             p.readSheet()
         })
