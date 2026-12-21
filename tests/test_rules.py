@@ -1,4 +1,4 @@
-"""python/rules.py: the Omasheet app's rules engine and builder, ported.
+"""python/rules.py: the desktop app's rules engine and builder, ported.
 The numbers themselves are checked against the app's C++ by fuzzing (see
 the README); these are the builder's steps and what it makes."""
 import json

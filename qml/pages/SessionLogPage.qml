@@ -7,7 +7,7 @@ import "../js/SessionLog.js" as Log
 // and levels, conditions, rests, spells, resources and fights, written as
 // they happen, with notes of your own. A session is a run with no gap of 8
 // hours, or one begun from the pull-down. Kept in session-log.json beside
-// the list, as the Omasheet app keeps it.
+// the list, as the desktop app keeps it.
 Page {
     id: page
     property var sessions: Log.sessions(Store.sessionLog)

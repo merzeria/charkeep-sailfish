@@ -2,7 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// The rules looked up most at the table, from the Omasheet app's rules.json:
+// The rules looked up most at the table, from the desktop app's rules.json:
 // conditions, exhaustion under both rules, cover, typical DCs and the rest.
 Page {
     id: page

@@ -17,10 +17,10 @@ Item {
     // A roll or message for the banner: what for, a big total (or ""), detail.
     signal shown(string label, string total, string detail)
 
-    // For the pages: the Python side (sailsheet.py).
+    // For the pages: the Python side (charkeep.py).
     property alias py: py
 
-    // Where the list lives (~/Documents/Omasheet), from Python.
+    // Where the list lives (~/Documents/CharKeep), from Python.
     property string folder: ""
     property var characters: []
     property bool ready: false
@@ -32,14 +32,14 @@ Item {
     property var history: []
     property var lastRoll: null
     // The phone's own switches (Options): screen kept lit, shake to roll,
-    // a buzz on rolls. Saved beside the sample flag by sailsheet.save_setting.
+    // a buzz on rolls. Saved beside the sample flag by charkeep.save_setting.
     property var settings: ({ keepAwake: true, shake: true, buzz: true })
     function setSetting(key, value) {
         var next = {}
         for (var k in settings) next[k] = settings[k]
         next[key] = value
         settings = next
-        py.call("sailsheet.save_setting", [key, value])
+        py.call("charkeep.save_setting", [key, value])
     }
     // The window's Buzz while the switch is on, else null.
     property var buzzer: null
@@ -53,16 +53,16 @@ Item {
     // The list as the file has it. The pages see each character checked by
     // Characters.js, which leaves out what it doesn't know; saving writes
     // this instead, with only the fields changed here replaced, so nothing
-    // the computer's Omasheet keeps is lost on the way (and a sync never
+    // Character Keeper on the computer keeps is lost on the way (and a sync never
     // mistakes a trimmed copy for a change).
     property var raw: ({ version: 1, characters: [] })
 
     // quiet: what changed is taken in without writing it in the session
     // log (after a sync, the changes come from the computer's own log).
     function load(then, quiet) {
-        py.call("sailsheet.read_log", [], function(logText) {
+        py.call("charkeep.read_log", [], function(logText) {
             sessionLog = Log.parse(logText)
-            py.call("sailsheet.read_store", [], function(text) {
+            py.call("charkeep.read_store", [], function(text) {
                 adopt(text)
                 ready = true
                 observe(quiet)
@@ -99,7 +99,7 @@ Item {
     function setLog(log) {
         if (!log) return false
         sessionLog = log
-        py.call("sailsheet.write_log", [Log.text(log)], function(ok) {
+        py.call("charkeep.write_log", [Log.text(log)], function(ok) {
             if (!ok) error = qsTr("Couldn't save the session log")
         })
         return true
@@ -146,7 +146,7 @@ Item {
     }
 
     function save() {
-        py.call("sailsheet.write_store", [JSON.stringify(raw, null, 2) + "\n"], function(ok) {
+        py.call("charkeep.write_store", [JSON.stringify(raw, null, 2) + "\n"], function(ok) {
             if (!ok) error = qsTr("Couldn't save the characters")
         })
         observe(false)
@@ -166,7 +166,7 @@ Item {
         save()
     }
 
-    // A character made from what sailsheet.add_pdf read off a sheet, added
+    // A character made from what charkeep.add_pdf read off a sheet, added
     // and saved, as the bar plugin makes one: its id, or "".
     function addFromSheet(result) {
         var read = result.read || {}
@@ -188,7 +188,7 @@ Item {
     }
 
     // A character made by the builder (rules.create's JSON), added and
-    // saved as the Omasheet app adds one: its id, or "".
+    // saved as the desktop app adds one: its id, or "".
     function addBuilt(text) {
         var c
         try { c = JSON.parse(String(text || "")) } catch (e) { c = null }
@@ -205,7 +205,7 @@ Item {
         return c.id
     }
 
-    // A change as the Omasheet app makes it (rules.edit: equipment, bonuses,
+    // A change as the desktop app makes it (rules.edit: equipment, bonuses,
     // feats, proficiencies, traits, styles, resources, spells), with the
     // numbers worked out again. One at a time, each on the character as the
     // last left it; then(error) with "" when it was made.
@@ -249,7 +249,7 @@ Item {
     }
 
     // The numbers to roll with (extras.app) worked out again by the
-    // Omasheet app's rules (python/rules.py), as the app does whenever it
+    // desktop app's rules (python/rules.py), as the app does whenever it
     // saves a character: after a level-up here, they're right at once.
     function refreshNumbers(id, then) {
         var r = rawOf(id)
@@ -302,7 +302,7 @@ Item {
         if (entry && entry.pdf === c.pdf && (entry.book || entry.loading)) return
         spellbooks = withKey(spellbooks, c.id, { pdf: c.pdf, book: null, loading: true, failed: false })
         var id = c.id, pdf = c.pdf
-        py.call("sailsheet.spellbook", [pdf], function(result) {
+        py.call("charkeep.spellbook", [pdf], function(result) {
             var ok = !!result && result.ok === true
             spellbooks = withKey(spellbooks, id, { pdf: pdf, book: ok ? Chars.normalizeSpellbook(result) : null,
                                                    loading: false, failed: !ok })
@@ -318,7 +318,7 @@ Item {
         var key = Chars.spellKey(name)
         if (key === "" || spellTexts[key]) return
         spellTexts = withKey(spellTexts, key, { loading: true })
-        py.call("sailsheet.spell_text", [String(name).replace(/\s*\[[^\]]*\]\s*$/, ""), rules], function(result) {
+        py.call("charkeep.spell_text", [String(name).replace(/\s*\[[^\]]*\]\s*$/, ""), rules], function(result) {
             spellTexts = withKey(spellTexts, key, result && result.ok && result.spell
                                  ? Chars.normalizeSpellText(result.spell) : { missing: true })
         })
@@ -333,23 +333,23 @@ Item {
         if (entry && entry.pdf === c.pdf && (entry.sections || entry.loading)) return
         traits = withKey(traits, c.id, { pdf: c.pdf, sections: null, loading: true, failed: false })
         var id = c.id, pdf = c.pdf
-        py.call("sailsheet.traits", [pdf], function(result) {
+        py.call("charkeep.traits", [pdf], function(result) {
             var ok = !!result && result.ok === true && Array.isArray(result.sections)
             traits = withKey(traits, id, { pdf: pdf, sections: ok ? Chars.normalizeTraits(result.sections) : null,
                                            loading: false, failed: !ok })
         })
     }
 
-    // The sheet's sections less those hidden in Omasheet, then the
+    // The sheet's sections less those hidden in Character Keeper, then the
     // character's own; a character without a sheet has the builder's.
     // The round token from the portrait (or the full picture without one),
     // cut with a crop {x, y, size} by the window's TokenMaker, saved as the
-    // Omasheet app saves it (build.picture.crop and .token). then(ok).
+    // desktop app saves it (build.picture.crop and .token). then(ok).
     // The sample characters instead of the user's, as the app's Try it
     // out: their own list is left as it is, and sync waits until they leave.
     property bool sample: false
     function useSample(on, then) {
-        py.call(on ? "sailsheet.start_sample" : "sailsheet.leave_sample", [], function(f) {
+        py.call(on ? "charkeep.start_sample" : "charkeep.leave_sample", [], function(f) {
             // The list goes first, so no picture is looked for in the other folder.
             characters = []
             store.sample = on
@@ -375,15 +375,15 @@ Item {
             // Read last: the sheet's features load in the same queue, first.
             var entry = traits[id]
             var sections = entry && entry.pdf === c.pdf && entry.sections ? entry.sections : []
-            py.call("sailsheet.character_card", [JSON.stringify(raw), appearance, sections, picture], then)
+            py.call("charkeep.character_card", [JSON.stringify(raw), appearance, sections, picture], then)
         }
         function withPicture(appearance) {
             if (!source || !shrinker) { write(appearance, ""); return }
-            py.call("sailsheet.card_scratch", [], function(path) {
+            py.call("charkeep.card_scratch", [], function(path) {
                 shrinker.make(source, path, function(made) { write(appearance, made) })
             })
         }
-        if (c.pdf) py.call("sailsheet.sheet", ["appearance", c.pdf], function(r) { withPicture(r && r.ok ? r.appearance || {} : {}) })
+        if (c.pdf) py.call("charkeep.sheet", ["appearance", c.pdf], function(r) { withPicture(r && r.ok ? r.appearance || {} : {}) })
         else withPicture({})
     }
 
@@ -394,7 +394,7 @@ Item {
     // a new token is cut when the token comes from it. then(ok).
     function keepPicture(id, kind, path, turn, then) {
         function place(file) {
-            py.call("sailsheet.place_picture", [id, kind, file], function(r) {
+            py.call("charkeep.place_picture", [id, kind, file], function(r) {
                 if (!r || !r.ok) { if (then) then(false); return }
                 var raw = rawOf(id)
                 var build = JSON.parse(JSON.stringify(raw && raw.build || {}))
@@ -409,7 +409,7 @@ Item {
                 }
                 build.picture = picture
                 change(id, { build: build })
-                for (var i = 0; i < old.length; i++) if (old[i] && old[i] !== r.stored) py.call("sailsheet.drop_picture", [id, old[i]])
+                for (var i = 0; i < old.length; i++) if (old[i] && old[i] !== r.stored) py.call("charkeep.drop_picture", [id, old[i]])
                 // The app cuts a new token from a new portrait, or from a full
                 // picture while there's no portrait: so does the phone.
                 // Done once that token is cut, so no later cut crosses it.
@@ -418,7 +418,7 @@ Item {
             })
         }
         if (!shrinker) { place(path); return }
-        py.call("sailsheet.upright_scratch", [path], function(scratch) {
+        py.call("charkeep.upright_scratch", [path], function(scratch) {
             var url = "file://" + String(path).split("/").map(encodeURIComponent).join("/")
             shrinker.make(url, scratch, function(made) {
                 // Unreadable here (a WebP, say): kept as it came, unless it was to be turned.
@@ -444,10 +444,10 @@ Item {
         var fromFull = !picture.portrait
         var source = Chars.pictureUrl(fromFull ? picture.full : picture.portrait, id, fromFull ? "full" : "portrait", folder)
         if (!source || !maker) { if (then) then(false); return }
-        py.call("sailsheet.token_scratch", [], function(path) {
+        py.call("charkeep.token_scratch", [], function(path) {
             maker.make(source, crop, path, function(square) {
                 if (!square) { if (then) then(false); return }
-                py.call("sailsheet.make_token", [id, square], function(made) {
+                py.call("charkeep.make_token", [id, square], function(made) {
                     if (!made || !made.ok) { if (then) then(false); return }
                     var now = rawOf(id)
                     var build = JSON.parse(JSON.stringify(now && now.build || {}))
@@ -457,7 +457,7 @@ Item {
                     pic.token = made.stored
                     build.picture = pic
                     change(id, { build: build })
-                    if (old && old !== made.stored) py.call("sailsheet.drop_picture", [id, old])
+                    if (old && old !== made.stored) py.call("charkeep.drop_picture", [id, old])
                     if (then) then(true)
                 })
             })
@@ -472,8 +472,8 @@ Item {
         var entry = traits[c.id]
         var own = Chars.ownFeatures(c)
         var sections = entry && entry.pdf === c.pdf && entry.sections ? entry.sections : []
-        if (c.pdf === "") sections = [{ title: qsTr("From Omasheet's builder"), features: Chars.builtFeatures(c) }]
-        sections = sections.concat([{ title: qsTr("Added in Omasheet"), features: own.features, own: true }])
+        if (c.pdf === "") sections = [{ title: qsTr("From the character builder"), features: Chars.builtFeatures(c) }]
+        sections = sections.concat([{ title: qsTr("Added in Character Keeper"), features: own.features, own: true }])
         var out = []
         for (var i = 0; i < sections.length; i++) {
             var s = sections[i]
@@ -530,7 +530,7 @@ Item {
         characters = Chars.removeCharacter(characters, id)
         raw.characters = raw.characters.filter(function(r) { return !r || r.id !== id })
         save()
-        if (c) py.call("sailsheet.remove_files", [JSON.stringify(c)])
+        if (c) py.call("charkeep.remove_files", [JSON.stringify(c)])
     }
 
     // ---- The fight (encounter.json beside the list, as the app keeps it)
@@ -541,7 +541,7 @@ Item {
     property bool monstersLoading: false
 
     function loadFight(then) {
-        py.call("sailsheet.read_encounter", [], function(text) {
+        py.call("charkeep.read_encounter", [], function(text) {
             fight = Fight.parse(text)
             if (then) then()
         })
@@ -569,7 +569,7 @@ Item {
     function setFight(next) {
         if (!next) return false
         fight = next
-        py.call("sailsheet.write_encounter", [Fight.text(next)], function(ok) {
+        py.call("charkeep.write_encounter", [Fight.text(next)], function(ok) {
             if (!ok) error = qsTr("Couldn't save the fight")
         })
         return true
@@ -582,7 +582,7 @@ Item {
     function loadBlock(ref) {
         if (!/^[a-z0-9_-]{1,100}$/.test(String(ref || "")) || blocks[ref]) return
         blocks = withKey(blocks, ref, { loading: true })
-        py.call("sailsheet.sheet", ["creature", ref], function(r) {
+        py.call("charkeep.sheet", ["creature", ref], function(r) {
             blocks = withKey(blocks, ref, r && r.ok && r.creature ? r.creature : { missing: true })
         })
     }
@@ -608,7 +608,7 @@ Item {
         rules = rules === "2024" ? "2024" : "2014"
         if (monstersLoading || (monsterRules === rules && monsterList.length > 0)) return
         monstersLoading = true
-        py.call("sailsheet.monsters", [rules], function(r) {
+        py.call("charkeep.monsters", [rules], function(r) {
             monstersLoading = false
             if (!r || !r.ok) return
             monsterList = (r.monsters || []).slice(0, 4000)
@@ -667,10 +667,10 @@ Item {
             importModule("rules", function() {
                 py.call("rules.catalog_lists", [], function(r) { store.ruleLists = r || {} })
             })
-            importModule("sailsheet", function() {
-                py.call("sailsheet.sample", [], function(on) { store.sample = on === true })
-                py.call("sailsheet.settings", [], function(s) { if (s) store.settings = s })
-                py.call("sailsheet.folder", [], function(f) {
+            importModule("charkeep", function() {
+                py.call("charkeep.sample", [], function(on) { store.sample = on === true })
+                py.call("charkeep.settings", [], function(s) { if (s) store.settings = s })
+                py.call("charkeep.folder", [], function(f) {
                     store.folder = f
                     store.load()
                 })

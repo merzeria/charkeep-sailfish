@@ -1,12 +1,12 @@
 # Pure QML + Python: no compiling, one noarch package for every Sailfish
 # phone. Built by bin/build-rpm, in any container with rpmbuild.
-Name:       harbour-sailsheet
-Summary:    D&D 5e characters at the table, from Omasheet
+Name:       harbour-charkeep
+Summary:    D&D 5e characters at the table
 Version:    %{?version}%{!?version:0.1.0}
 Release:    1
 License:    MIT
 BuildArch:  noarch
-URL:        https://github.com/merzeria/sailsheet
+URL:        https://github.com/merzeria/charkeep-sailfish
 Source0:    %{name}-%{version}.tar.gz
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   pyotherside-qml-plugin-python3-qt5 >= 1.5.1
@@ -25,9 +25,10 @@ AutoReqProv: no
 %global debug_package %{nil}
 
 %description
-SailSheet is Omasheet at the table: a character's hit points, rolls for
-every number on the sheet, attacks, resources and rests, and a dice tray.
-Characters come from the Omasheet desktop app as shared .omasheet files.
+Character Keeper for Sailfish OS: a D&D 5e character's hit points, rolls
+for every number on the sheet, attacks, resources and rests, and a dice
+tray. Characters sync with Character Keeper on the computer, or come as
+shared .charkeep files.
 
 %prep
 %setup -q

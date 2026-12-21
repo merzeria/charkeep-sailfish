@@ -2,7 +2,7 @@
 .import "Characters.js" as Chars
 .import "Resources.js" as Res
 
-// A fight at the table, as the Omasheet app keeps it in encounter.json
+// A fight at the table, as the desktop app keeps it in encounter.json
 // beside the character list (src/encounter.cpp there), so a fight started
 // on either goes on with the same file:
 //

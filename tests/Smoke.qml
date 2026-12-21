@@ -14,7 +14,7 @@ import "qml/js/SessionLog.js" as Log
 Item {
     id: root
     width: 540; height: 960
-    Loader { id: main; source: "qml/harbour-sailsheet.qml" }
+    Loader { id: main; source: "qml/harbour-charkeep.qml" }
 
     property int step: 0
     property int waited: 0
@@ -45,12 +45,12 @@ Item {
     Component.onCompleted: {
         after(function() { return Store.ready }, function() {
             check(Store.characters.length === 0, "list should start empty")
-            check(Store.folder.indexOf("/Documents/Omasheet") > 0, "folder " + Store.folder)
+            check(Store.folder.indexOf("/Documents/CharKeep") > 0, "folder " + Store.folder)
             MockState.stack.push(Qt.resolvedUrl("qml/pages/ImportPage.qml"))
         })
         after(function() { return page().looked }, function() {
             check(page().files.length === 4, "three shared files and a PDF, got " + page().files.length)
-            var ysolde = page().files.filter(function(f) { return f.file === "Ysolde Marr.omasheet" })[0]
+            var ysolde = page().files.filter(function(f) { return f.file === "Ysolde Marr.charkeep" })[0]
             page().importFile(ysolde)
         })
         after(function() { return page().characterId === "ysolde-marr" && !!page().c }, function() {
@@ -203,7 +203,7 @@ Item {
             var p = page()
             check(p.c.className === "Wizard" && p.c.level === 3, "class and level from the sheet")
             check(p.c.hp.current === 15 && p.c.hp.max === 17, "HP from the sheet: " + JSON.stringify(p.c.hp))
-            check(/\/Documents\/Omasheet\/Wren Æsk\.pdf$/.test(p.c.pdf), "sheet copied: " + p.c.pdf)
+            check(/\/Documents\/Character Keeper\/Wren Æsk\.pdf$/.test(p.c.pdf), "sheet copied: " + p.c.pdf)
             p.changeHp("5")
             p.readSheet()
         })
@@ -418,7 +418,7 @@ Item {
             check(Store.fight.round === 0 && p.rows.length === 1, "the monsters leave")
         })
         after(function() { return true }, function() {
-            Store.py.call("sailsheet.read_encounter", [], function(text) {
+            Store.py.call("charkeep.read_encounter", [], function(text) {
                 var saved = Fight.parse(text)
                 check(saved.combatants.length === 1 && saved.combatants[0].id === "ysolde-marr" && saved.round === 0, "encounter.json saved: " + text)
                 fightSaved = true
@@ -450,10 +450,10 @@ Item {
             Store.change("ysolde-marr", { hp: { max: Store.character("ysolde-marr").hp.max, current: 1, temp: 0 } })
             check(Store.sessionLog.entries.length === count + 1, "damage logged")
             logCount = Store.sessionLog.entries.length
-            Store.py.call("sailsheet.read_store", [], function(text) {
+            Store.py.call("charkeep.read_store", [], function(text) {
                 var d = JSON.parse(text)
                 d.characters[0].hp.current = 2
-                Store.py.call("sailsheet.write_store", [JSON.stringify(d)], function() {
+                Store.py.call("charkeep.write_store", [JSON.stringify(d)], function() {
                     Store.load(function() { quietDone = true }, true)
                 })
             })
@@ -461,7 +461,7 @@ Item {
         after(function() { return quietDone }, function() {
             check(Store.sessionLog.entries.length === logCount, "a quiet load logs nothing")
             check(Store.sessionLog.seen["ysolde-marr"].hp.current === 2, "but sees it")
-            Store.py.call("sailsheet.read_log", [], function(text) {
+            Store.py.call("charkeep.read_log", [], function(text) {
                 check(Log.parse(text).entries.length === logCount, "session-log.json saved")
                 logSaved = true
             })
@@ -470,7 +470,7 @@ Item {
             Store.change("ysolde-marr", { hp: { max: Store.character("ysolde-marr").hp.max, current: 3, temp: 0 } })
         })
         after(function() { return true }, function() {
-            Store.py.call("sailsheet.read_store", [], function(text) {
+            Store.py.call("charkeep.read_store", [], function(text) {
                 var saved = JSON.parse(text).characters
                 check(saved.length === 1 && saved[0].hp.current === 3, "saved HP")
                 check(saved[0].pdf === "Ysolde Marr.pdf", "sheet path saved relative: " + saved[0].pdf)
@@ -649,7 +649,7 @@ Item {
         after(function() { return page().looked }, function() {
             check(page().list.length > 0, "backups listed")
             backupsBefore = page().list.length
-            Store.py.call("sailsheet.back_up", [], function() { page().look() })
+            Store.py.call("charkeep.back_up", [], function() { page().look() })
         })
         after(function() { return page().list.length === backupsBefore + 1 || page().list.length >= 10 }, function() {
             Store.edit("hollis-aesk", "hide_feature", ["Dwarf: Stonecunning", true])
@@ -660,7 +660,7 @@ Item {
             var names = function(list) { var n = []; list.forEach(function(s) { s.features.forEach(function(f) { n.push(f.name + (f.hidden ? "*" : "")) }) }); return n.join() }
             check(names(shown).indexOf("Stonecunning") < 0 && names(all).indexOf("Dwarf: Stonecunning*") >= 0, "hidden: " + names(all))
             MockState.stack.pop()
-            Store.py.call("sailsheet.share_character", ["hollis-aesk"], function(r) { shared = r })
+            Store.py.call("charkeep.share_character", ["hollis-aesk"], function(r) { shared = r })
         })
         after(function() { return !!shared }, function() {
             MockState.stack.push(Qt.resolvedUrl("qml/pages/CharacterPage.qml"), { characterId: "hollis-aesk" })
@@ -721,7 +721,7 @@ Item {
         })
         after(function() { return !!cardMade }, function() {
             check(cardMade.ok && /Hollis Æsk card\.pdf$/.test(cardMade.path), "card: " + JSON.stringify(cardMade))
-            Store.py.call("sailsheet.card_has_picture", [cardMade.path], function(r) { cardRead = { picture: r } })
+            Store.py.call("charkeep.card_has_picture", [cardMade.path], function(r) { cardRead = { picture: r } })
         })
         after(function() { return !!cardRead }, function() {
             check(cardRead.picture === true, "the portrait is on the card")
@@ -729,7 +729,7 @@ Item {
             MockState.stack.push(Qt.resolvedUrl("qml/pages/OptionsPage.qml"))
             find(page(), function(it) { return it.text === "Keep the screen on" }).clicked(null)
             check(Store.settings.keepAwake === false && !MockState.awake, "the screen may go dark again")
-            Store.py.call("sailsheet.settings", [], function(r) { savedSettings = r })
+            Store.py.call("charkeep.settings", [], function(r) { savedSettings = r })
         })
         after(function() { return !!savedSettings }, function() {
             check(savedSettings.keepAwake === false && savedSettings.shake === true, "switch saved: " + JSON.stringify(savedSettings))
@@ -745,7 +745,7 @@ Item {
         after(function() { return !Store.sample && Store.characters.length === mineBefore }, function() {
             check(Store.character("hollis-aesk") !== null, "back to their own")
 
-            check(shared.ok && /Hollis Æsk\.omasheet$/.test(shared.path), "shared: " + JSON.stringify(shared))
+            check(shared.ok && /Hollis Æsk\.charkeep$/.test(shared.path), "shared: " + JSON.stringify(shared))
             check(page().doneText.indexOf("computer") < 0, "no waiting for the computer: " + page().doneText)
             var res = Store.characters.filter(function(x) { return x.id === "hollis-aesk" })[0]
             check(Chars.statsOf(res).ac === 20, "rolls with them")

@@ -1,7 +1,7 @@
-"""SailSheet's file work, called from QML through PyOtherSide.
+"""Character Keeper's file work, called from QML through PyOtherSide.
 
-Characters live where the Omasheet app keeps them on a computer:
-~/Documents/Omasheet/characters.json, with pictures/ and sheets beside it, so
+Characters live where the desktop app keeps them on a computer:
+~/Documents/CharKeep/characters.json, with pictures/ and sheets beside it, so
 the same folder works on both. The QML side owns what a character is (the
 plugin's Characters.js); this file only reads, writes and imports.
 
@@ -50,11 +50,11 @@ def set_home(path):
 
 
 def _sample_flag():
-    return os.path.join(_home, ".local", "share", "harbour-sailsheet", "sample")
+    return os.path.join(_home, ".local", "share", "harbour-charkeep", "sample")
 
 
 def sample():
-    """Whether the app is showing the sample characters, as the Omasheet
+    """Whether the app is showing the sample characters, as the Character Keeper
     app's Try it out does: in a folder of their own, the user's untouched."""
     return os.path.isfile(_sample_flag())
 
@@ -65,7 +65,7 @@ SETTINGS = {"keepAwake": True, "shake": True, "buzz": True}
 
 
 def _settings_file():
-    return os.path.join(_home, ".local", "share", "harbour-sailsheet", "settings.json")
+    return os.path.join(_home, ".local", "share", "harbour-charkeep", "settings.json")
 
 
 def settings():
@@ -95,15 +95,15 @@ def save_setting(key, value):
 
 def folder():
     if sample():
-        return os.path.join(_home, ".local", "share", "harbour-sailsheet", "Sample")
-    return os.path.join(_home, "Documents", "Omasheet")
+        return os.path.join(_home, ".local", "share", "harbour-charkeep", "Sample")
+    return os.path.join(_home, "Documents", "CharKeep")
 
 
 def start_sample():
     """The sample characters, fresh each time (makeSample in the app's
     datafolder.cpp): the folder to show. Leave with leave_sample."""
     source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sample")
-    target = os.path.join(_home, ".local", "share", "harbour-sailsheet", "Sample")
+    target = os.path.join(_home, ".local", "share", "harbour-charkeep", "Sample")
     if os.path.isdir(target):
         shutil.rmtree(target)
     os.makedirs(target)
@@ -142,7 +142,7 @@ def write_whole(path, data):
     """Writes bytes so the file is either the old one or the new one."""
     directory = os.path.dirname(path)
     os.makedirs(directory, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".sailsheet-", dir=directory)
+    fd, tmp = tempfile.mkstemp(prefix=".charkeep-", dir=directory)
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
@@ -238,8 +238,8 @@ def places():
             os.path.join(_home, "android_storage", "Download")]
 
 
-def find_shared(suffixes=(".omasheet", ".pdf")):
-    """Every shared character (.omasheet) and PDF in places(), newest first:
+def find_shared(suffixes=(".charkeep", ".pdf")):
+    """Every shared character (.charkeep) and PDF in places(), newest first:
     [{path, file, folder, kind ("shared" or "pdf"), size, modified}]."""
     found = []
     seen = set()
@@ -331,7 +331,7 @@ def decode(entry):
 
 
 def import_shared(path):
-    """Adds the character in a shared .omasheet file, as the app does: a new
+    """Adds the character in a shared .charkeep file, as the app does: a new
     id, its sheet and pictures placed beside the list, nothing overwritten.
     {ok, id, name} or {ok: false, error}."""
     try:
@@ -346,7 +346,7 @@ def import_shared(path):
     given = doc.get("character")
     given = given if isinstance(given, dict) else {}
     name = clean_name(given.get("name"), 40)
-    if doc.get("omasheet") != "character" or doc.get("version") != 1 or not name:
+    if doc.get("charkeep") != "character" or doc.get("version") != 1 or not name:
         return {"ok": False, "error": "not-shared"}
 
     c = {"name": name, "pdf": ""}
@@ -409,7 +409,7 @@ def import_shared(path):
 
 
 def share_character(ident):
-    """The character as one .omasheet file to give someone, as the app's
+    """The character as one .charkeep file to give someone, as the app's
     Share this character makes it: the character, its pictures and its PDF
     sheet, beside the list. {ok, path, sheet, pictures} or {ok: false, error}."""
     try:
@@ -455,8 +455,8 @@ def share_character(ident):
     c["build"] = build
     c.pop("id", None)
     c.pop("pdf", None)
-    doc = {"omasheet": "character", "version": 1, "character": c, "files": files}
-    target = free_path(folder(), file_base(c.get("name") or "", "Character"), ".omasheet")
+    doc = {"charkeep": "character", "version": 1, "character": c, "files": files}
+    target = free_path(folder(), file_base(c.get("name") or "", "Character"), ".charkeep")
     try:
         os.makedirs(folder(), exist_ok=True)
         write_whole(target, json.dumps(doc, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
@@ -721,11 +721,11 @@ def remove_files(character_json):
 
 def cache_dir():
     """Sailjail lets the app write ~/.cache/<organisation>/<app> only."""
-    return os.path.join(_home, ".cache", "io.github.merzeria", "SailSheet")
+    return os.path.join(_home, ".cache", "io.github.merzeria", "CharKeep")
 
 
 def sheet(*args):
-    """Runs one of the Omasheet app's sheet.py commands here, in this
+    """Runs one of the desktop app's sheet.py commands here, in this
     Python: its JSON answer, {ok: false, error} when it gave none."""
     import sheet as helper
     helper.CACHE_DIR = cache_dir()
@@ -837,7 +837,7 @@ def traits(path):
 def data_dir():
     """Sailjail lets the app keep its own files in
     ~/.local/share/<organisation>/<app>."""
-    return os.path.join(_home, ".local", "share", "io.github.merzeria", "SailSheet")
+    return os.path.join(_home, ".local", "share", "io.github.merzeria", "CharKeep")
 
 
 def sync_state_path():
@@ -854,7 +854,7 @@ def last_host():
 
 
 def sync(host, code):
-    """Syncs with Omasheet on the computer at `host` (its "Sync with phone"
+    """Syncs with Character Keeper on the computer at `host` (its "Sync with phone"
     window open, showing `code`): {ok, added, changed, removed, sent,
     fetched} or {ok: false, error, message}."""
     if sample():
@@ -877,7 +877,7 @@ def encounter_path():
 
 
 def read_encounter():
-    """The fight as the Omasheet app keeps it, beside the list: its text,
+    """The fight as the desktop app keeps it, beside the list: its text,
     or "" when there is none."""
     try:
         if os.path.getsize(encounter_path()) > 1024 * 1024:
@@ -911,7 +911,7 @@ def log_path():
 
 
 def read_log():
-    """The session log as the Omasheet app keeps it, beside the list: its
+    """The session log as the desktop app keeps it, beside the list: its
     text, or "" when there is none."""
     try:
         if os.path.getsize(log_path()) > 8 * 1024 * 1024:

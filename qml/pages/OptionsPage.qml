@@ -28,7 +28,7 @@ Page {
                 automaticCheck: false
                 checked: Store.settings.keepAwake === true
                 text: qsTr("Keep the screen on")
-                description: qsTr("While SailSheet is in front, so it doesn't go dark between turns")
+                description: qsTr("While Character Keeper is in front, so it doesn't go dark between turns")
                 onClicked: Store.setSetting("keepAwake", !checked)
             }
             TextSwitch {

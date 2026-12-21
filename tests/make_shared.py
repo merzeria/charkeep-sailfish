@@ -1,4 +1,4 @@
-"""Builds .omasheet files the way the app's share.cpp writes them, from the
+"""Builds .charkeep files the way the app's share.cpp writes them, from the
 app's made-up sample party (tests/fixtures/sample-characters.json)."""
 import base64
 import json
@@ -29,7 +29,7 @@ def shared(c, with_files=True):
         files["portrait"] = {"ext": "png", "data": base64.b64encode(png((200, 80, 40))).decode()}
         files["token"] = {"ext": "png", "data": base64.b64encode(png((40, 80, 200))).decode()}
         files["full"] = {"ext": "png", "data": base64.b64encode(png((40, 160, 60))).decode()}
-    return {"omasheet": "character", "version": 1, "character": c, "files": files}
+    return {"charkeep": "character", "version": 1, "character": c, "files": files}
 
 
 def write_all(target):
@@ -55,7 +55,7 @@ def write_all(target):
             c.setdefault("extras", {})["app"] = app
             # What the phone doesn't know, and more than Characters.js keeps.
             c["extras"]["bulk"] = "x" * 40000
-        path = os.path.join(target, c["name"] + ".omasheet")
+        path = os.path.join(target, c["name"] + ".charkeep")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(shared(c, with_files=(i != 2)), f)
         paths.append(path)
@@ -69,7 +69,7 @@ if __name__ == "__main__":
 
 def sheet_pdf(path, values):
     """A one-page fillable PDF with these fields filled in, like a D&D
-    Beyond sheet (from the Omasheet app's tests). Needs pypdf on sys.path."""
+    Beyond sheet (from the desktop app's tests). Needs pypdf on sys.path."""
     from pypdf import PdfWriter
     from pypdf.generic import ArrayObject, DictionaryObject, FloatObject, NameObject, TextStringObject
 

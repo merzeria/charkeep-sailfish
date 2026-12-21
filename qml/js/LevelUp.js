@@ -3,7 +3,7 @@
 .import "Resources.js" as Res
 .import "Characters.js" as Chars
 
-// The level-up, as the Omasheet app's wizard does it (src/backend.cpp
+// The level-up, as the desktop app's wizard does it (src/backend.cpp
 // there): one level at a time, to a class the character has or a new one,
 // with hit points, an ability increase or a feat, a subclass, weapon
 // masteries and new spells where the level brings them. sheet.py works out

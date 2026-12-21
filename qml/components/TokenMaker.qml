@@ -1,8 +1,8 @@
 import QtQuick 2.5
 
-// Cuts the square for a round token from a picture, as the Omasheet app
+// Cuts the square for a round token from a picture, as the desktop app
 // does (makeToken): crop {x, y, size} as fractions, the square scaled to
-// 320 pixels, grabbed to a PNG; sailsheet.make_token makes it round.
+// 320 pixels, grabbed to a PNG; charkeep.make_token makes it round.
 // Keep it in a page, out of sight: it must be in the window to be grabbed.
 Item {
     id: maker

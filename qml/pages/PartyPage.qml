@@ -5,7 +5,7 @@ import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
 import "../js/Encounter.js" as Fight
 
-// The party and the monsters in initiative order, as the Omasheet app's
+// The party and the monsters in initiative order, as the desktop app's
 // party page keeps them (encounter.json beside the list): roll initiative,
 // start, and step through the turns. A character's hit points and
 // conditions are their own; a monster's are kept in the fight.

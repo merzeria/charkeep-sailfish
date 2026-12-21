@@ -1,4 +1,4 @@
-# Qt 5 with PyOtherSide, for running SailSheet's QML on stand-in Silica.
+# Qt 5 with PyOtherSide, for running Character Keeper's QML on stand-in Silica.
 FROM docker.io/library/debian:bookworm-slim
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
       qmlscene qml-module-qtquick2 qml-module-io-thp-pyotherside python3 >/dev/null \

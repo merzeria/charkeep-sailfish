@@ -1,5 +1,14 @@
 # Changes
 
+## 2.0.0
+
+SailSheet is now **Character Keeper for Sailfish OS**, with the same name as Character Keeper on the computer (Omasheet before).
+
+- **A new name.** The app is Character Keeper, its package is `harbour-charkeep`, and it installs as a new app beside SailSheet, which can be removed.
+- **Characters are kept in `Documents/CharKeep`**, where Character Keeper on the computer keeps them, so the two share characters again.
+- **Shared characters are `.charkeep` files**, the same as Character Keeper on the computer makes and opens.
+- Sync with the computer works as before, with Character Keeper 3.0.0 or later there.
+
 ## 1.2.0
 
 - **Reroll ability scores.** Roll 4d6 can be rolled up to three times. Each roll replaces the one before for good, so there's no going back to an earlier set. A moment to change your mind comes before each reroll.

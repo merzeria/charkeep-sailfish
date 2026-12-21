@@ -9,7 +9,7 @@ import "../components"
 
 // One character at the table: hit points, rolls for every number on the
 // sheet, attacks, resources and rests. Everything is kept the way the
-// Omasheet app and bar plugin keep it, so the file means the same there.
+// desktop app and bar plugin keep it, so the file means the same there.
 Page {
     id: page
     property string characterId: ""
@@ -28,7 +28,7 @@ Page {
     onCChanged: lookGuide()
     property var slots: Store.slotsOf(c)
     // Whether to offer spells: a spellcaster's numbers, slots, or spells
-    // on the sheet or from Omasheet.
+    // on the sheet or from Character Keeper.
     property bool casts: !!c && ((!!stats && !!stats.spellDc) || slots.slots.length > 0 || !!slots.pact
                                  || Chars.spellsOf(c, Store.bookOf(c), {}).length > 0)
 
@@ -58,7 +58,7 @@ Page {
     }
     function setPicture(kind, path) {
         Store.keepPicture(characterId, kind, path, 0, function(ok) {
-            if (!ok) Store.notify(qsTr("That isn't a picture SailSheet can use"), qsTr("A JPEG, PNG or WebP picture"))
+            if (!ok) Store.notify(qsTr("That isn't a picture Character Keeper can use"), qsTr("A JPEG, PNG or WebP picture"))
         })
     }
 
@@ -73,7 +73,7 @@ Page {
         })
     }
     function share() {
-        Store.py.call("sailsheet.share_character", [characterId], function(r) {
+        Store.py.call("charkeep.share_character", [characterId], function(r) {
             if (r && r.ok) Store.notify(qsTr("Saved to share"), r.path.replace(/^.*\/Documents\//, "Documents/"))
             else Store.notify(qsTr("Couldn't save it"), "")
         })
@@ -90,7 +90,7 @@ Page {
         delete picture.crop
         build.picture = picture
         Store.change(characterId, { build: build })
-        for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("sailsheet.drop_picture", [characterId, old[i]])
+        for (var i = 0; i < old.length; i++) if (old[i]) Store.py.call("charkeep.drop_picture", [characterId, old[i]])
     }
 
 
@@ -113,7 +113,7 @@ Page {
     function readSheet() {
         reading = true
         var id = c.id
-        Store.py.call("sailsheet.sheet_stats", [c.pdf], function(result) {
+        Store.py.call("charkeep.sheet_stats", [c.pdf], function(result) {
             reading = false
             if (result && result.ok && Store.takeStats(id, result.stats)) {
                 Store.spellbooks = Store.withKey(Store.spellbooks, id, undefined)
@@ -293,7 +293,7 @@ Page {
     // in), which becomes theirs; or what changed here written onto theirs.
     function makeSheet() {
         reading = true
-        Store.py.call("sailsheet.make_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
+        Store.py.call("charkeep.make_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
             reading = false
             if (!r || !r.ok) {
                 Store.notify(qsTr("Couldn't make the sheet"), r && r.error === "offline"
@@ -307,7 +307,7 @@ Page {
     }
     function writeSheet() {
         reading = true
-        Store.py.call("sailsheet.write_to_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
+        Store.py.call("charkeep.write_to_sheet", [JSON.stringify(Store.rawOf(characterId))], function(r) {
             reading = false
             if (!r || !r.ok) { Store.notify(qsTr("Couldn't write the sheet"), r ? r.error || "" : ""); return }
             if (r.stats) Store.takeStats(characterId, r.stats)
@@ -374,7 +374,7 @@ Page {
                                       + (page.c.rules ? " · " + page.c.rules : "") : ""
             }
 
-            // ---- The portrait (or the full picture), from Omasheet: tap
+            // ---- The portrait (or the full picture), from Character Keeper: tap
             // for both, full screen.
 
             BackgroundItem {
@@ -775,7 +775,7 @@ Page {
                 }
             }
 
-            // Ammunition, when the table counts it (switched on in Omasheet).
+            // Ammunition, when the table counts it (switched on in Character Keeper).
             Repeater {
                 model: {
                     if (!page.c || !Res.countsAmmo(page.c) || !page.stats || !page.stats.weapons) return []

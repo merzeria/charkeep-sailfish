@@ -6,7 +6,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "python"))
-import sailsheet  # noqa: E402,F401  (puts the bundled pypdf on the path)
+import charkeep  # noqa: E402,F401  (puts the bundled pypdf on the path)
 import cards  # noqa: E402
 import rules  # noqa: E402
 from pypdf import PdfReader  # noqa: E402

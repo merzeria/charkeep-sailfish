@@ -2,7 +2,7 @@
 """Writes python/helvetica.json: the widths (per 1000) of the PDF's
 standard Helvetica and Helvetica-Bold for every character of WinAnsi, read
 from Liberation Sans, which is drawn to the same widths. For the cards
-SailSheet writes as PDFs, to wrap and shorten text as it will print.
+Character Keeper writes as PDFs, to wrap and shorten text as it will print.
 Run once; the file is kept in the repository."""
 import json
 import os

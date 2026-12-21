@@ -1,6 +1,6 @@
 .pragma library
 
-// What happened at the table, session by session, as the Omasheet app
+// What happened at the table, session by session, as the desktop app
 // keeps it in session-log.json beside the list (src/sessionlog.cpp there):
 // damage and healing, XP and levels, conditions, rests, spells cast,
 // resources used and fights, with notes of the player's own. A character's

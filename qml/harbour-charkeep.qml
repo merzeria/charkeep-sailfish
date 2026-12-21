@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0
 import "pages"
 import "components"
 
-// SailSheet: Omasheet at the table, on a Sailfish OS phone. The state lives
+// Character Keeper at the table, on a Sailfish OS phone. The state lives
 // in the Store singleton; the window shows pages and the roll banner.
 ApplicationWindow {
     id: window
@@ -25,7 +25,7 @@ ApplicationWindow {
         Component.onCompleted: Store.shrinker = this
     }
 
-    // The phone at the table: the screen kept lit while SailSheet is in
+    // The phone at the table: the screen kept lit while Character Keeper is in
     // front, and a buzz on rolls; each as Options' switches say.
     Loader {
         active: Store.settings.keepAwake && Qt.application.state === Qt.ApplicationActive

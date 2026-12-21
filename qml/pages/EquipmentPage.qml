@@ -3,7 +3,7 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../js/Equipment.js" as Eq
 
-// What a character carries, changed as the Omasheet app changes it: armor,
+// What a character carries, changed as the desktop app changes it: armor,
 // a shield, weapons (magic, proficiency, mastery), magic items and their
 // attunement, gear and coins. The attacks and Armor Class follow at once,
 // worked out by the app's own rules (python/rules.py).
@@ -113,7 +113,7 @@ Page {
                                                                  rules: page.is2024 ? "2024" : "2014" })
         p.picked.connect(function(it) {
             var entry = it.entry
-            Store.py.call("sailsheet.sheet", ["entry", entry.ref, "--rules", page.is2024 ? "2024" : "2014", "--from", entry.from, "--kind", "items"], function(r) {
+            Store.py.call("charkeep.sheet", ["entry", entry.ref, "--rules", page.is2024 ? "2024" : "2014", "--from", entry.from, "--kind", "items"], function(r) {
                 if (r && r.ok && r.entry) page.edit("add_equipment", [{ kind: "magic", name: r.entry.name || entry.name, wiki: r.entry }])
                 else page.edit("add_equipment", [{ kind: "magic", name: entry.name }])
             })

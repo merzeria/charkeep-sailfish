@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Copies the bar plugin's rules (Characters.js, Dice.js, Resources.js) into
-qml/js/, so SailSheet and the plugin roll, rest and count the same way, and
-the Omasheet app's sheet.py (which reads D&D Beyond PDFs) and rules.json
+qml/js/, so Character Keeper and the plugin roll, rest and count the same way, and
+the desktop app's sheet.py (which reads D&D Beyond PDFs) and rules.json
 (for python/rules.py, the app's rules engine) into python/.
 
 Sailfish OS apps run on Qt 5.6, whose JavaScript is ES5. The plugin keeps to
 ES5 apart from Object.assign, which is swapped for a helper here; anything
 else newer stops the copy, so it is fixed in the plugin rather than here.
 
-  bin/sync [plugin folder] [omasheet app folder]
+  bin/sync [plugin folder] [charkeep app folder]
 """
 import json
 import os
@@ -17,7 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT = os.path.expanduser("~/.config/omarchy/plugins/io.github.merzeria.omasheet")
-APP = os.path.expanduser("~/Work/omasheet")
+APP = os.path.expanduser("~/Projects/charkeep")
 FILES = ["Characters.js", "Dice.js", "Resources.js"]
 
 # Newer syntax and built-ins Qt 5.6 doesn't have. Comments are left out
@@ -84,7 +84,7 @@ def main():
     with open(os.path.join(HERE, "python", "sheet.py"), "w", encoding="utf-8") as f:
         f.write(sheet)
     print("copied sheet.py from " + app)
-    # The app's sample characters, made up, for trying SailSheet out.
+    # The app's sample characters, made up, for trying Character Keeper out.
     os.makedirs(os.path.join(HERE, "python", "sample"), exist_ok=True)
     for name in ("characters", "session-log", "encounter"):
         with open(os.path.join(app, "docs", "sample-%s.json" % name), encoding="utf-8") as f:
@@ -137,7 +137,7 @@ def level_rules(rules):
     return "\n".join([
         ".pragma library",
         "",
-        "// Made by bin/sync from the Omasheet app's rules.json: don't edit by hand.",
+        "// Made by bin/sync from the desktop app's rules.json: don't edit by hand.",
         "",
         "var CLASSES = " + js(classes),
         "var WEAPONS = " + js(weapons),

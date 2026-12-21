@@ -1,6 +1,6 @@
-"""Syncing SailSheet with Omasheet on a computer, over the home network.
+"""Syncing Character Keeper with Character Keeper on a computer, over the home network.
 
-The computer's Omasheet listens while its "Sync with phone" window is open
+Character Keeper on the computer listens while its "Sync with phone" window is open
 (src/syncserver.cpp there) and answers requests carrying the code it shows.
 This side does the merging, three ways: what each character was at the last
 sync (the base, kept on the phone), what the phone has, what the computer
@@ -119,7 +119,7 @@ class SyncError(Exception):
 
 
 class Computer(object):
-    """The computer's Omasheet, at host[:port], with its code."""
+    """Character Keeper on the computer, at host[:port], with its code."""
 
     def __init__(self, host, code):
         host = host.strip()

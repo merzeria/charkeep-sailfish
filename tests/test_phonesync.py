@@ -12,7 +12,7 @@ import urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "python"))
 import phonesync  # noqa: E402
-import sailsheet  # noqa: E402
+import charkeep  # noqa: E402
 from phonesync import ABSENT, NOBASE, merge, merge_lists  # noqa: E402
 
 
@@ -84,7 +84,7 @@ class MergeTest(unittest.TestCase):
 
 
 class FakeComputer(object):
-    """Omasheet's sync server as src/syncserver.cpp answers, on a folder."""
+    """Character Keeper's sync server as src/syncserver.cpp answers, on a folder."""
 
     def __init__(self, folder, code="123456"):
         self.folder, self.code, self.done, self.changed_once = folder, code, 0, None
@@ -178,7 +178,7 @@ class FakeComputer(object):
 class SyncTest(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        sailsheet.set_home(self.home)
+        charkeep.set_home(self.home)
         self.pc_folder = tempfile.mkdtemp()
         self.pc = FakeComputer(self.pc_folder)
         os.makedirs(os.path.join(self.pc_folder, "pictures"))
@@ -192,29 +192,29 @@ class SyncTest(unittest.TestCase):
         self.pc.server.shutdown()
 
     def phone(self):
-        return json.loads(sailsheet.read_store() or '{"characters": []}')["characters"]
+        return json.loads(charkeep.read_store() or '{"characters": []}')["characters"]
 
     def write_phone(self, characters):
-        sailsheet.write_store(json.dumps({"version": 1, "characters": characters}))
+        charkeep.write_store(json.dumps({"version": 1, "characters": characters}))
 
     def test_first_sync_brings_the_computers_characters_and_files(self):
-        r = sailsheet.sync(self.pc.host, "123456")
+        r = charkeep.sync(self.pc.host, "123456")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["added"], ["Hollis"])
         self.assertEqual(r["fetched"], 2)
         self.assertEqual(self.phone(), [hollis()])
-        self.assertTrue(os.path.isfile(os.path.join(sailsheet.folder(), "pictures", "hollis-token-1.png")))
-        self.assertEqual(sailsheet.last_host(), self.pc.host)
+        self.assertTrue(os.path.isfile(os.path.join(charkeep.folder(), "pictures", "hollis-token-1.png")))
+        self.assertEqual(charkeep.last_host(), self.pc.host)
         self.assertEqual(self.pc.done, 1)
 
     def test_changes_go_both_ways(self):
-        sailsheet.sync(self.pc.host, "123456")
+        charkeep.sync(self.pc.host, "123456")
         # At the table: damage and a used resource. On the computer: a level-up.
         mine = self.phone()
         mine[0]["hp"]["current"] = 9
         mine[0]["extras"]["table"]["used"]["Second Wind"] = 0
         wren = {"id": "wren", "name": "Wren", "pdf": "Wren.pdf"}
-        with open(os.path.join(sailsheet.folder(), "Wren.pdf"), "wb") as f:
+        with open(os.path.join(charkeep.folder(), "Wren.pdf"), "wb") as f:
             f.write(b"%PDF-1.4 wren")
         self.write_phone(mine + [wren])
         pc = self.pc.characters()
@@ -222,7 +222,7 @@ class SyncTest(unittest.TestCase):
         pc[0]["hp"]["max"] = 38
         self.pc.write_list(pc)
 
-        r = sailsheet.sync(self.pc.host, "123456")
+        r = charkeep.sync(self.pc.host, "123456")
         self.assertTrue(r["ok"], r)
         self.assertEqual(r["sent"], 1)
         self.assertEqual(r["updated"], ["Hollis", "Wren"])
@@ -238,7 +238,7 @@ class SyncTest(unittest.TestCase):
             self.assertEqual(json.load(f)["theirs"], "kept")
 
     def test_a_list_changed_meanwhile_is_merged_again(self):
-        sailsheet.sync(self.pc.host, "123456")
+        charkeep.sync(self.pc.host, "123456")
         mine = self.phone()
         mine[0]["hp"]["current"] = 3
         self.write_phone(mine)
@@ -248,24 +248,24 @@ class SyncTest(unittest.TestCase):
             pc[0]["className"] = "Fighter (Gunslinger)"
             self.pc.write_list(pc)
         self.pc.changed_once = meanwhile
-        r = sailsheet.sync(self.pc.host, "123456")
+        r = charkeep.sync(self.pc.host, "123456")
         self.assertTrue(r["ok"], r)
         h = self.pc.characters()[0]
         self.assertEqual((h["className"], h["hp"]["current"]), ("Fighter (Gunslinger)", 3))
 
     def test_wrong_code_or_no_computer_changes_nothing(self):
         self.write_phone([{"id": "wren", "name": "Wren"}])
-        before = sailsheet.read_store()
-        self.assertEqual(sailsheet.sync(self.pc.host, "000000")["error"], "code")
-        self.assertEqual(sailsheet.sync("127.0.0.1:1", "123456")["error"], "unreachable")
-        self.assertEqual(sailsheet.sync("bad host!", "123456")["error"], "address")
-        self.assertEqual(sailsheet.read_store(), before)
+        before = charkeep.read_store()
+        self.assertEqual(charkeep.sync(self.pc.host, "000000")["error"], "code")
+        self.assertEqual(charkeep.sync("127.0.0.1:1", "123456")["error"], "unreachable")
+        self.assertEqual(charkeep.sync("bad host!", "123456")["error"], "address")
+        self.assertEqual(charkeep.read_store(), before)
         self.assertEqual(self.pc.characters(), [hollis()])
 
     def test_removed_on_the_computer_goes_from_the_phone(self):
-        sailsheet.sync(self.pc.host, "123456")
+        charkeep.sync(self.pc.host, "123456")
         self.pc.write_list([])
-        r = sailsheet.sync(self.pc.host, "123456")
+        r = charkeep.sync(self.pc.host, "123456")
         self.assertEqual(r["removed"], ["Hollis"])
         self.assertEqual(self.phone(), [])
 

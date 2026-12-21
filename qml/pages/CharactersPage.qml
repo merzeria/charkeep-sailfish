@@ -14,7 +14,7 @@ Page {
         anchors.fill: parent
         model: Store.characters
 
-        header: PageHeader { title: "SailSheet"; description: Store.sample ? qsTr("Sample characters · yours are kept as they are") : "" }
+        header: PageHeader { title: "Character Keeper"; description: Store.sample ? qsTr("Sample characters · yours are kept as they are") : "" }
 
         // Getting characters in, at the top.
         PullDownMenu {
@@ -57,7 +57,7 @@ Page {
         ViewPlaceholder {
             enabled: Store.ready && Store.characters.length === 0
             text: qsTr("No characters yet")
-            hintText: qsTr("Pull down to make a new character, or to add a character sheet PDF from D&D Beyond or a character shared from Omasheet on your computer (Ctrl+E), put in this phone's Downloads or Documents.")
+            hintText: qsTr("Pull down to make a new character, or to add a character sheet PDF from D&D Beyond or a character shared from Character Keeper on your computer (Ctrl+E), put in this phone's Downloads or Documents.")
         }
 
         delegate: ListItem {

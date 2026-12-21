@@ -1,4 +1,4 @@
-"""Printable cards, as the Omasheet app makes them: a character card (its
+"""Printable cards, as the desktop app makes them: a character card (its
 card.cpp) and spell cards (its spellcards.cpp). The app paints them with
 Qt's PDF writer; here they are written as PDF by hand, with the standard
 Helvetica fonts every PDF reader has, measured with python/helvetica.json
@@ -208,7 +208,7 @@ class Pdf:
                             % (pages_id, _num(self.w_mm * PT).encode(), _num(self.h_mm * PT).encode(), resources, c)))
         add(b"<< /Type /Pages /Kids [" + b" ".join(b"%d 0 R" % k for k in kids) + b"] /Count %d >>" % len(kids))
         catalog = add(b"<< /Type /Catalog /Pages %d 0 R >>" % pages_id)
-        info = add(b"<< /Title " + _title(title) + b" /Creator (SailSheet) >>")
+        info = add(b"<< /Title " + _title(title) + b" /Creator (Character Keeper) >>")
         out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
         offsets = []
         for n, body in enumerate(objects, 1):

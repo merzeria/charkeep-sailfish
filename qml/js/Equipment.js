@@ -1,6 +1,6 @@
 .pragma library
 
-// What a character carries, kept in `equipment` the way the Omasheet app
+// What a character carries, kept in `equipment` the way the desktop app
 // keeps it (equipment.cpp): weapons [{name, magic, qty}], armor {name,
 // magic}, shield {magic}, items [{name, qty, weight}], magic [{name,
 // attuned, attunement, rarity}], coins {cp, sp, ep, gp, pp}, countAmmo.

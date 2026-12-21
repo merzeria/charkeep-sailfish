@@ -11,10 +11,10 @@ Page {
     property bool looked: false
 
     function look() {
-        Store.py.call("sailsheet.backups", [], function(found) { list = found || []; looked = true })
+        Store.py.call("charkeep.backups", [], function(found) { list = found || []; looked = true })
     }
     function restore(name) {
-        Store.py.call("sailsheet.restore_backup", [name], function(ok) {
+        Store.py.call("charkeep.restore_backup", [name], function(ok) {
             if (!ok) { Store.notify(qsTr("That backup can't be read"), ""); return }
             // Quietly: the restored hit points aren't healing for the log.
             Store.load(function() { Store.notify(qsTr("Backup put back"), ""); page.look() }, true)
@@ -29,7 +29,7 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Back up now")
-                onClicked: Store.py.call("sailsheet.back_up", [], function(path) {
+                onClicked: Store.py.call("charkeep.back_up", [], function(path) {
                     Store.notify(path ? qsTr("Backed up") : qsTr("Nothing to back up yet"), "")
                     page.look()
                 })

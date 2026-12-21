@@ -5,7 +5,7 @@ import "../components"
 // One of a list: a class, species or background for the builder. With
 // catalog set ("species" or "background"), the list is every entry the D&D
 // 5e Wiki, the 2024 wiki and Open5e have for the rules, read through the
-// Omasheet app's sheet.py. Picking one calls picked(item) and goes back.
+// desktop app's sheet.py. Picking one calls picked(item) and goes back.
 Page {
     id: page
     property string title
@@ -32,7 +32,7 @@ Page {
     function load() {
         loading = true
         failure = ""
-        Store.py.call("sailsheet.sheet", ["catalog", catalog, "--rules", rules], function(r) {
+        Store.py.call("charkeep.sheet", ["catalog", catalog, "--rules", rules], function(r) {
             loading = false
             if (!r || !r.ok) {
                 failure = qsTr("The wikis and Open5e couldn't be reached.")

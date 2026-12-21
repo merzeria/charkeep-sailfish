@@ -1,5 +1,5 @@
 // Reads a JSON array of characters on stdin and writes, for each, what the
-// Omasheet app's Character::derive and forPlugin make of it.
+// desktop app's Character::derive and forPlugin make of it.
 #include "character.h"
 #include <QCoreApplication>
 #include <QFile>

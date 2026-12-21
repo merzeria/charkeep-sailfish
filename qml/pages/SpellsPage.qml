@@ -5,7 +5,7 @@ import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
 
 // A character's spell slots and spells, by level, as the bar plugin and the
-// Omasheet app keep them: slots used in extras.table, prepared spells in
+// desktop app keep them: slots used in extras.table, prepared spells in
 // extras.spellbook.prepared. Tap a spell for what it does and to cast it.
 Page {
     id: page
@@ -58,7 +58,7 @@ Page {
     function addSpell() {
         var rules = Chars.rulesOf(c)
         listLoading = true
-        Store.py.call("sailsheet.sheet", ["spells", spellList(), "--rules", rules], function(r) {
+        Store.py.call("charkeep.sheet", ["spells", spellList(), "--rules", rules], function(r) {
             listLoading = false
             var list = r && r.ok ? r.spells || [] : []
             if (list.length === 0) {
@@ -98,7 +98,7 @@ Page {
         }
         if (out.length === 0) return
         making = true
-        Store.py.call("sailsheet.spell_cards", [JSON.stringify(Store.rawOf(characterId)), out, Chars.rulesOf(c)], function(r) {
+        Store.py.call("charkeep.spell_cards", [JSON.stringify(Store.rawOf(characterId)), out, Chars.rulesOf(c)], function(r) {
             if (page) page.making = false
             if (r && r.ok) Store.notify(qsTr("%1 spell cards made").arg(r.count), r.path.replace(/^.*\/Documents\//, "Documents/"))
             else Store.notify(qsTr("Couldn't make the cards"), "")
@@ -285,7 +285,7 @@ Page {
         ViewPlaceholder {
             enabled: !!page.c && page.spells.length === 0 && !(page.entry && page.entry.loading)
             text: page.entry && page.entry.failed ? qsTr("Couldn't read the spells on the sheet") : qsTr("No spells")
-            hintText: page.c && page.c.pdf === "" ? qsTr("This character has no sheet, and no spells from Omasheet.") : ""
+            hintText: page.c && page.c.pdf === "" ? qsTr("This character has no sheet, and no spells from the character builder.") : ""
         }
 
         VerticalScrollDecorator {}

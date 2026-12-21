@@ -4,7 +4,7 @@ import "../components"
 import "../js/Characters.js" as Chars
 
 // A character's features and traits, from the sheet (as D&D Beyond writes
-// them, by class, species and feats) and those added in Omasheet. Tap one
+// them, by class, species and feats) and those added in Character Keeper. Tap one
 // to read what it does.
 Page {
     id: page

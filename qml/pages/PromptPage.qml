@@ -2,7 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// A prompt for any image generator, as the Omasheet app's Picture prompt
+// A prompt for any image generator, as the desktop app's Picture prompt
 // makes one: from the species, classes, how the sheet describes the
 // character, what they wear and carry, and notes and a style of the
 // user's own, kept with the character. Copy it, make the picture, and
@@ -45,7 +45,7 @@ Page {
         styleField.text = picture().style || ""
         refresh()
         // How the sheet describes them, for a character with one.
-        if (c && c.pdf) Store.py.call("sailsheet.sheet", ["appearance", c.pdf], function(r) {
+        if (c && c.pdf) Store.py.call("charkeep.sheet", ["appearance", c.pdf], function(r) {
             if (r && r.ok) { page.appearance = r.appearance || {}; page.refresh() }
         })
     }

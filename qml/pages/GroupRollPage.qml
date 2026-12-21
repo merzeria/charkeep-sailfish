@@ -4,7 +4,7 @@ import "../components"
 import "../js/Characters.js" as Chars
 import "../js/Encounter.js" as Fight
 
-// Everyone rolls at once, as on the Omasheet app's party page: a save, an
+// Everyone rolls at once, as on the desktop app's party page: a save, an
 // ability check or a skill check for the party, the monsters or everyone,
 // with advantage or disadvantage and a DC if you like, and who passed.
 Page {

@@ -1,12 +1,12 @@
 [Desktop Entry]
 Type=Application
-Name=SailSheet
-Comment=D&D 5e characters at the table, from Omasheet
-Icon=harbour-sailsheet
-Exec=sailfish-qml harbour-sailsheet
+Name=Character Keeper
+Comment=D&D 5e characters at the table
+Icon=harbour-charkeep
+Exec=sailfish-qml harbour-charkeep
 X-Nemo-Application-Type=silica-qt5
 
 [X-Sailjail]
 OrganizationName=io.github.merzeria
-ApplicationName=SailSheet
+ApplicationName=CharKeep
 Permissions=Documents;Downloads;Pictures;MediaIndexing;Internet;Sensors

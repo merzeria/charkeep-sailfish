@@ -2,7 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// Syncing with Omasheet on the computer: there, ☰ → Sync with phone shows
+// Syncing with Character Keeper on the computer: there, ☰ → Sync with phone shows
 // the computer's address and a code to type here. Both lists end up the
 // same; what changed on one side only is taken, and where both changed the
 // same thing, the table's things (hit points, slots, resources, conditions,
@@ -12,7 +12,7 @@ Page {
     property bool busy: false
     property var result: null
 
-    Component.onCompleted: Store.py.call("sailsheet.last_host", [], function(host) {
+    Component.onCompleted: Store.py.call("charkeep.last_host", [], function(host) {
         if (host && address.text === "") address.text = host
     })
 
@@ -20,7 +20,7 @@ Page {
         if (busy || address.text.trim() === "" || code.text.length !== 6) return
         busy = true
         result = null
-        Store.py.call("sailsheet.sync", [address.text.trim(), code.text], function(r) {
+        Store.py.call("charkeep.sync", [address.text.trim(), code.text], function(r) {
             busy = false
             result = r || { ok: false, error: "computer" }
             if (result.ok) {
@@ -33,9 +33,9 @@ Page {
     }
 
     function errorText(r) {
-        return r.error === "code" ? qsTr("The code isn't the one Omasheet shows. Check it, or open Sync with phone again for a new one.")
-             : r.error === "unreachable" ? qsTr("Can't reach Omasheet at that address. Is its Sync with phone window open, and the phone on the same network? A firewall on the computer may need port 52790 opened.")
-             : r.error === "address" ? qsTr("That isn't an address. Type the one Omasheet shows, like 192.168.0.10.")
+        return r.error === "code" ? qsTr("The code isn't the one Character Keeper shows. Check it, or open Sync with phone again for a new one.")
+             : r.error === "unreachable" ? qsTr("Can't reach Character Keeper at that address. Is its Sync with phone window open, and the phone on the same network? A firewall on the computer may need port 52790 opened.")
+             : r.error === "address" ? qsTr("That isn't an address. Type the one Character Keeper shows, like 192.168.0.10.")
              : qsTr("The sync didn't finish; nothing was changed on this phone. (%1)").arg(r.message || r.error)
     }
 
@@ -57,7 +57,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryHighlightColor
-                text: qsTr("In Omasheet on the computer, open ☰ → Sync with phone. Type the address and code it shows.")
+                text: qsTr("In Character Keeper on the computer, open ☰ → Sync with phone. Type the address and code it shows.")
             }
 
             TextField {

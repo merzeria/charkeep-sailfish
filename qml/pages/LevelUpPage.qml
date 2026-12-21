@@ -5,7 +5,7 @@ import "../js/Characters.js" as Chars
 import "../js/Resources.js" as Res
 import "../js/LevelUp.js" as LevelUp
 
-// The level-up, step by step, as the Omasheet app's wizard: which class
+// The level-up, step by step, as the desktop app's wizard: which class
 // gains the level, a new class's skill, hit points, an ability increase or a
 // feat, a subclass, weapon masteries and new spells, then a last look before
 // the sheet and the list are written. The plan and the lists come from
@@ -33,7 +33,7 @@ Page {
     Component.onCompleted: if (c) { lv = LevelUp.start(c); if (lv) requestPlan() }
 
     function helper(args, then) {
-        Store.py.call("sailsheet.sheet", args, function(reply) { then(reply || { ok: false, error: "helper" }) })
+        Store.py.call("charkeep.sheet", args, function(reply) { then(reply || { ok: false, error: "helper" }) })
     }
 
     function requestPlan() {
@@ -130,7 +130,7 @@ Page {
         busy = "write"
         failure = ""
         var who = c, plan = lv
-        Store.py.call("sailsheet.back_up", [], function() {
+        Store.py.call("charkeep.back_up", [], function() {
             if (!who.pdf) { finished(who, plan, false, []); return }
             helper(["levelup", who.pdf].concat(LevelUp.levelupArgs(plan, who)), function(r) {
                 if (!r.ok) {
@@ -161,7 +161,7 @@ Page {
         }
         // The numbers the table rolls with, read back from the sheet just
         // written: an ability increase or a feat can change any of them.
-        Store.py.call("sailsheet.sheet_stats", [who.pdf], function(r) {
+        Store.py.call("charkeep.sheet_stats", [who.pdf], function(r) {
             busy = ""
             done = true
             if (!r || !r.ok || !r.stats) { Store.refreshNumbers(who.id); return }
@@ -176,7 +176,7 @@ Page {
         })
     }
 
-    // What sheet.py says it couldn't do, as the Omasheet app says it.
+    // What sheet.py says it couldn't do, as the desktop app says it.
     function noteText(n) {
         if (n === "ac") return qsTr("Dexterity changed: check your Armor Class, which depends on your armor.")
         if (n === "slots") return qsTr("This sheet has no spell slot boxes; write the new slots in yourself.")

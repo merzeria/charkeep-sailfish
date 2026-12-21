@@ -2,7 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// What a player adds by hand beyond the rules, as on the Omasheet app's
+// What a player adds by hand beyond the rules, as on the desktop app's
 // Bonuses and traits: bonuses from homebrew and items, fighting styles,
 // feats, proficiencies, traits of their own and resources of their own.
 // Every number they change is worked out again by the app's rules.

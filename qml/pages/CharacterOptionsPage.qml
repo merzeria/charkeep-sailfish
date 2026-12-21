@@ -85,7 +85,7 @@ Page {
             }
             OptionItem {
                 title: qsTr("Share as a file")
-                detail: qsTr("An .omasheet file with the sheet and pictures, in Documents/Omasheet")
+                detail: qsTr("An .charkeep file with the sheet and pictures, in Documents/CharKeep")
                 onClicked: page.owner.share()
             }
 

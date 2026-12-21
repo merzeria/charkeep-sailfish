@@ -1,4 +1,4 @@
-"""Random characters through python/rules.py and the Omasheet app's C++
+"""Random characters through python/rules.py and the desktop app's C++
 (the derive harness): every number should agree.
 
   tests/fuzz/fuzz.py <seed> <count> <path to the built derive harness>

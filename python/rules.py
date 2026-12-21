@@ -1,4 +1,4 @@
-"""The Omasheet app's rules engine, in Python, for SailSheet.
+"""The desktop app's rules engine, in Python, for Character Keeper.
 
 A port of the desktop app's src/character.cpp, classes.cpp, styles.cpp,
 resources.cpp and spells.cpp (what a character's numbers come to: abilities,
@@ -20,7 +20,7 @@ import unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 ABILITIES = ["str", "dex", "con", "int", "wis", "cha"]
 # Times the builder lets ability scores be rolled: many tables allow two
-# rerolls, each replacing the roll before (the Omasheet app the same).
+# rerolls, each replacing the roll before (the desktop app the same).
 MAX_ROLLS = 3
 # Scores typed in from the table's own dice: what 4d6 can give.
 MANUAL_LOW, MANUAL_HIGH = 3, 18
@@ -1255,7 +1255,7 @@ def _unique(values):
 
 
 def for_plugin(d):
-    """Character::forPlugin: the numbers the bar plugin and SailSheet roll
+    """Character::forPlugin: the numbers the bar plugin and Character Keeper roll
     with, kept in extras.app."""
     abilities = {k: {"score": v["score"], "mod": v["mod"]} for k, v in d["abilities"].items()}
     saves = {k: {"value": v["value"], "prof": v["prof"]} for k, v in d["saves"].items()}
@@ -1302,8 +1302,8 @@ def stats_from(d):
 
 
 def numbers(character_json):
-    """A character's extras.app as the Omasheet app would write it, for
-    SailSheet to keep up to date after a change here: the JSON, or ""."""
+    """A character's extras.app as the desktop app would write it, for
+    Character Keeper to keep up to date after a change here: the JSON, or ""."""
     try:
         c = json.loads(character_json)
     except ValueError:
@@ -1357,7 +1357,7 @@ def make_id(name, taken):
 
 class Builder(object):
     """builder.cpp's Builder, without the waiting: the plan and spell list
-    the class needs are fetched by SailSheet and handed in with take_plan
+    the class needs are fetched by Character Keeper and handed in with take_plan
     and take_spells, and wiki answers with take_entry."""
 
     def __init__(self):
@@ -2463,7 +2463,7 @@ def _equipment_change(c, e, action, args):
 
 
 def edit(character_json, action, *args):
-    """One change to a character, as the Omasheet app makes it, with the
+    """One change to a character, as the desktop app makes it, with the
     numbers worked out again as its save does: {ok, character} or
     {ok: false, error}, where error is "" when nothing changed."""
     try:

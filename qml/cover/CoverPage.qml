@@ -71,7 +71,7 @@ CoverBackground {
             visible: !cover.turn
             width: parent.width
             horizontalAlignment: cover.token !== "" ? Text.AlignHCenter : Text.AlignLeft
-            text: cover.c ? cover.c.name : "SailSheet"
+            text: cover.c ? cover.c.name : "Character Keeper"
             truncationMode: TruncationMode.Fade
             color: Theme.highlightColor
         }

@@ -4,7 +4,7 @@ import "../components"
 import "../js/Characters.js" as Chars
 
 // Where the round token sits on the portrait (or the full picture without
-// one), as the Omasheet app's crop: drag the circle, set its size, and the
+// one), as the desktop app's crop: drag the circle, set its size, and the
 // token is cut again. A picture lying on its side can be turned here.
 Dialog {
     id: page

@@ -2,7 +2,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../components"
 
-// A new character, one step at a time, as the Omasheet app's character
+// A new character, one step at a time, as the desktop app's character
 // builder makes one: the basics, species, background, ability scores
 // (standard array, point buy, or 4d6 rolled here), the increases, skills,
 // a Fighter's fighting style, starting equipment, level-1 spells, and a
@@ -43,7 +43,7 @@ Page {
         fetchedFor = key
         fetching = true
         planFailed = false
-        Store.py.call("sailsheet.sheet", ["plan", "-", "--class", cls, "--rules", rules, "--from", "0", "--to", "1"], function(r) {
+        Store.py.call("charkeep.sheet", ["plan", "-", "--class", cls, "--rules", rules, "--from", "0", "--to", "1"], function(r) {
             if (fetchedFor !== key) return
             if (!r || !r.ok || !r.plan) { fetching = false; planFailed = true; return }
             // The wiki unreachable: the plan has the class's numbers, not its features.
@@ -51,7 +51,7 @@ Page {
             act("take_plan", [cls, rules, r.plan], function() {
                 var list = r.plan.spellList || ""
                 if (!list) { fetching = false; return }
-                Store.py.call("sailsheet.sheet", ["spells", list, "--rules", rules], function(sp) {
+                Store.py.call("charkeep.sheet", ["spells", list, "--rules", rules], function(sp) {
                     if (fetchedFor !== key) return
                     fetching = false
                     if (sp && sp.ok) act("take_spells", [cls, rules, sp.spells || []])
@@ -66,7 +66,7 @@ Page {
         act("look_up", [kind], function(view) {
             if (!view.ask) return
             var asked = view.ask
-            Store.py.call("sailsheet.sheet", [kind, asked], function(r) {
+            Store.py.call("charkeep.sheet", [kind, asked], function(r) {
                 act("take_entry", [kind, asked, r && r.ok ? r[kind] : null, r ? r.error || "" : "offline"])
             })
         })
@@ -75,7 +75,7 @@ Page {
         act("pick_entry", [kind, entry], function(view) {
             if (!view.ask) return
             var asked = view.ask
-            Store.py.call("sailsheet.sheet", ["entry", entry.ref, "--rules", d.rules, "--from", entry.from, "--kind", kind], function(r) {
+            Store.py.call("charkeep.sheet", ["entry", entry.ref, "--rules", d.rules, "--from", entry.from, "--kind", kind], function(r) {
                 act("take_entry", [kind, asked, r && r.ok ? r.entry : null, r ? r.error || "" : "offline"])
             })
         })
@@ -157,7 +157,7 @@ Page {
         var state = (v.lookups || {})[kind] || ""
         if (state === "searching") return qsTr("Looking…")
         if (state === "missing") return kind === "species"
-            ? qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: add its traits on the Omasheet app once the character is made.")
+            ? qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: add its traits on the desktop app once the character is made.")
             : qsTr("Not on the D&D 5e Wiki by that name. It can still be your own: pick two skills in the skills step.")
         if (state === "offline") return qsTr("The D&D 5e Wiki couldn't be reached. It can still be your own.")
         return ""
@@ -291,7 +291,7 @@ Page {
                     font.pixelSize: Theme.fontSizeExtraSmall
                     color: Theme.secondaryColor
                     text: page.fetching ? qsTr("Reading the class from the wiki…")
-                                        : qsTr("The wiki couldn't be reached: the class's features and spells are left out, and can be added on the Omasheet app.")
+                                        : qsTr("The wiki couldn't be reached: the class's features and spells are left out, and can be added on the desktop app.")
                 }
             }
 
